@@ -5,6 +5,8 @@ services:
     container_name: infinity-book
     restart: unless-stopped
     init: true
+    # Usa a rede padrao do Docker: nao gasta uma das faixas de endereco, que acabam em servidores com muitos servicos.
+    network_mode: bridge
     environment:
       TZ: ${TZ:-America/Sao_Paulo}
     # Só a própria máquina alcança esta porta. Quem publica em HTTPS é o Tailscale (veja o README).
