@@ -20,6 +20,9 @@ export function parseMoney(text) {
   return Number.isSafeInteger(cents) ? (negative ? -cents : cents) : null;
 }
 
+// Conta dividida em dois: só a metade da pessoa entra nas somas. O centavo que sobra fica com ela.
+export const mine = (value, split) => (split ? Math.ceil((value || 0) / 2) : value || 0);
+
 export const isIn = (t) => t.type === 'in';
 
 // Valor de um lançamento em um mês. Compra parcelada aparece uma vez por mês, e os
@@ -30,4 +33,12 @@ export function txInMonth(t, ym, monthDiff) {
   if (k < 0 || k >= n) return null;
   const base = Math.floor(t.value / n);
   return { value: base + (k < t.value - base * n ? 1 : 0), k: k + 1, n };
+}
+
+// Parcela de um mês com o total, a parte da pessoa e o que ainda falta depois dela.
+export function partOf(t, ym, monthDiff) {
+  const total = txInMonth(t, ym, monthDiff); if (!total) return null;
+  const own = { ...t, value: mine(t.value, t.split) }; const share = t.split ? txInMonth(own, ym, monthDiff).value : total.value;
+  const base = Math.floor(own.value / total.n); const extra = own.value - base * total.n; const left = total.n - total.k;
+  return { ...total, total: total.value, value: share, left, leftValue: base * left + Math.max(0, extra - total.k) };
 }

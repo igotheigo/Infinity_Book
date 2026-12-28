@@ -19,7 +19,7 @@ As fotos usam dados de exemplo.
 - **Caixa de entrada:** escreva uma frase ("pagar internet dia 5 R$ 100", "ler Dom Casmurro") e ela vai para o lugar certo. São regras, sem IA e sem custo. Quando você muda o lugar, ela aprende.
 - **Meu dia:** tarefas de hoje, três anéis de progresso, foco de 25 minutos, humor, água, sono, passos, suplementos, medalhas, Top 10 do ano e quadro dos sonhos.
 - **Estudos:** ENEM (conteúdos por prioridade, revisão espaçada, simulados e redações), assuntos por diversão, idiomas com revisão de palavras, dúvidas.
-- **Rotina:** tarefas por lista, calendário (minha semana com foco e números, horários em blocos, mês, eventos com feriados nacionais, aniversários). Escreva "dentista ter 16h" e entra no horário, hábitos, casa, finanças.
+- **Rotina:** tarefas por lista, calendário (minha semana com foco e números, horários em blocos, mês, eventos com feriados nacionais, aniversários). Escreva "dentista ter 16h" e entra no horário, hábitos, casa, finanças (contas divididas em dois contam só a sua parte, e as parcelas do cartão mostram quantas faltam e quanto).
 - **Eu:** diário guiado com três perguntas por dia e leitura do mês, autocuidado (unhas, cabelo, consultas, exames) que calcula a próxima vez, skin care com a ordem dos produtos e o que comprar, treino, cardápio e receitas.
 - **Nerd out:** roleta de ideias, hobbies, descobertas e desafios curtos para a hora de abrir o feed.
 - **Cultura:** livros com sequência, estante e trilha de perguntas, filmes e séries com nota, "onde parei" e retrospectiva do ano.
