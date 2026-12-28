@@ -20,7 +20,7 @@ diz "Baixando o Infinity Book do GitHub"
 curl -fsSL --retry 2 -m 180 -o "$TMP/ib.tgz" "$FONTE" || para "nao consegui baixar. Nada foi mudado."
 mkdir -p "$TMP/novo"
 tar -xzf "$TMP/ib.tgz" -C "$TMP/novo" --strip-components=1 || para "o arquivo baixado veio com defeito. Nada foi mudado."
-for f in Dockerfile docker-compose.yml package.json server/index.js web/index.html web/js/app.js; do
+for f in Dockerfile docker-compose.yml package.json server/index.js web/index.html web/js/app.js web/js/data/map.json; do
   [ -s "$TMP/novo/$f" ] || para "faltou $f no que foi baixado. Nada foi mudado."
 done
 
