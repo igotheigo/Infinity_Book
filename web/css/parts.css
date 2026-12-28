@@ -67,7 +67,7 @@
 .bar { height: .45rem; border-radius: 99px; background: color-mix(in srgb, var(--accent) 17%, var(--card)); overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); transform-origin: left; transition: transform .5s var(--ease); }
 .ring { position: relative; display: inline-grid; place-items: center; flex: none; }
-.ring svg { position: absolute; inset: 0; transform: rotate(-90deg); fill: none; stroke: color-mix(in srgb, var(--accent) 17%, var(--card)); stroke-width: 5; }
+.ring > svg { position: absolute; inset: 0; transform: rotate(-90deg); fill: none; stroke: color-mix(in srgb, var(--accent) 17%, var(--card)); stroke-width: 5; }
 .ring .ring-on { stroke: var(--accent); stroke-linecap: round; transition: stroke-dasharray .5s var(--ease); }
 .ring b { font-size: .82rem; font-weight: 680; font-variant-numeric: tabular-nums; }
 .stars { color: var(--pink-text); letter-spacing: .04em; font-size: .92rem; white-space: nowrap; }

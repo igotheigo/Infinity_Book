@@ -1,7 +1,7 @@
 import { html, useState, Page, Card, Btn, Check, Bar, IconBtn, Empty, plural, cx, pct } from '../lib/ui.js';
 import { all, add, set } from '../lib/store.js';
 import { openForm, removable } from '../lib/form.js';
-import { today, diffDays, fmtDay } from '../lib/dates.js';
+import { today, diffDays, fmtDay, MONTHS, cap } from '../lib/dates.js';
 import { EDIT } from '../lib/nav.js';
 import { toast } from '../lib/toast.js';
 import { seenIn } from './filmes.js';
@@ -10,19 +10,21 @@ import { doneFirsts } from './primeiras.js';
 export const GOAL_AREAS = [['estudos', 'Estudos', 0], ['idiomas', 'Idiomas', 2], ['leitura', 'Leitura', 5], ['saude', 'Saúde', 3], ['financas', 'Finanças', 1], ['casa', 'Casa', 6], ['viagens', 'Viagens', 7], ['cnh', 'CNH', 3], ['pessoal', 'Pessoal', 4]];
 const AUTO = [['', 'Eu atualizo'], ['books', 'Livros lidos no ano'], ['watch', 'Filmes e séries vistos no ano'], ['firsts', '52 primeiras vezes feitas']];
 export function goalState(g) {
-  const current = g.auto === 'books' ? all('book').filter((b) => b.status === 'done' && b.end?.startsWith(String(g.year))).length : g.auto === 'watch' ? seenIn(g.year).length : g.auto === 'firsts' ? doneFirsts(g.year) : g.current || 0;
+  const when = g.month ? `${g.year}-${String(g.month).padStart(2, '0')}` : String(g.year);
+  const current = g.auto === 'books' ? all('book').filter((b) => b.status === 'done' && b.end?.startsWith(when)).length : g.auto === 'watch' ? seenIn(when).length : g.auto === 'firsts' ? doneFirsts(g.year) : g.current || 0;
   return { current, target: g.target || 0, done: Boolean(g.done || (g.target && current >= g.target)) };
 }
 const yearNow = () => Number(today().slice(0, 4));
-export const openGoal = (g = {}) => openForm({ title: g.id ? 'Meta' : `Meta para ${g.year || yearNow()}`, value: { year: yearNow(), area: 'pessoal', current: 0, auto: '', ...g }, fields: [{ k: 'title', label: 'Meta', required: true, placeholder: 'Ler 20 livros' }, { k: 'area', label: 'Área', type: 'chips', required: true, options: GOAL_AREAS }, { k: 'year', label: 'Ano', type: 'number', min: 2020, max: 2100, step: 1, half: true, required: true, check: (x) => (x < 2020 || x > 2100 ? 'Confira o ano.' : null) }, { k: 'target', label: 'Número a alcançar', type: 'number', half: true, hint: 'Vazio se não tem número.' }, { k: 'unit', label: 'De quê', half: true, placeholder: 'livros', when: (v) => v.target > 0 }, { k: 'current', label: 'Já fiz', type: 'number', half: true, when: (v) => v.target > 0 && !v.auto }, { k: 'auto', label: 'Quem conta', type: 'select', options: AUTO, when: (v) => v.target > 0, hint: 'O painel pode contar sozinho pelo que você registra.' }, { k: 'note', label: 'Por que essa meta', type: 'textarea', rows: 2 }], onSave: (v) => { if (g.id) set(g.id, v); else add('goal', v); }, onDelete: removable(g, 'Meta apagada') });
+export const openGoal = (g = {}) => openForm({ title: g.id ? 'Meta' : `Meta para ${g.year || yearNow()}`, value: { year: yearNow(), area: 'pessoal', current: 0, auto: '', ...g }, fields: [{ k: 'title', label: 'Meta', required: true, placeholder: 'Ler 20 livros' }, { k: 'area', label: 'Área', type: 'chips', required: true, options: GOAL_AREAS }, { k: 'year', label: 'Ano', type: 'number', min: 2020, max: 2100, step: 1, half: true, required: true, check: (x) => (x < 2020 || x > 2100 ? 'Confira o ano.' : null) }, { k: 'month', label: 'Só para um mês', type: 'select', half: true, empty: 'O ano inteiro', options: MONTHS.map((m, i) => [String(i + 1), cap(m)]) }, { k: 'target', label: 'Número a alcançar', type: 'number', half: true, hint: 'Vazio se não tem número.' }, { k: 'unit', label: 'De quê', half: true, placeholder: 'livros', when: (v) => v.target > 0 }, { k: 'current', label: 'Já fiz', type: 'number', half: true, when: (v) => v.target > 0 && !v.auto }, { k: 'auto', label: 'Quem conta', type: 'select', options: AUTO, when: (v) => v.target > 0, hint: 'O painel pode contar sozinho pelo que você registra.' }, { k: 'note', label: 'Por que essa meta', type: 'textarea', rows: 2 }], onSave: (v) => { if (g.id) set(g.id, v); else add('goal', v); }, onDelete: removable(g, 'Meta apagada') });
 EDIT.goal = openGoal;
 
-function Goal({ g }) {
+export const goalsOf = (ym) => all('goal').filter((g) => g.year === Number(ym.slice(0, 4)) && Number(g.month) === Number(ym.slice(5)));
+export function Goal({ g }) {
   const s = goalState(g); const color = (GOAL_AREAS.find(([k]) => k === g.area) || GOAL_AREAS[8])[2]; const n = (x) => Number(x).toLocaleString('pt-BR');
   const [text, setText] = useState(null);
   const update = (raw) => { const v = Math.max(0, Number(String(raw).replace(',', '.')) || 0); setText(null); if (v === s.current) return; const hit = v >= g.target && s.current < g.target; set(g.id, { current: v, doneAt: v >= g.target ? g.doneAt || today() : null }); if (hit) toast(`Meta alcançada: ${g.title}`); };
   const check = (v) => { set(g.id, { done: v, doneAt: v ? today() : null, ...(!v && g.target && !g.auto && s.current >= g.target ? { current: g.target - 1 } : {}) }); if (v) toast(`Meta alcançada: ${g.title}`, { action: 'Desfazer', onAction: () => set(g.id, { done: null, doneAt: null }) }); };
-  return html`<div class=${cx('goal', s.done && 'done')}><${Check} on=${s.done} color=${color} label=${`Alcancei: ${g.title}`} onChange=${check} /><div class="grow"><button type="button" class="row-main press" onClick=${() => openGoal(g)}><strong>${g.title}</strong>${s.done && g.doneAt ? html`<small>alcançada em ${fmtDay(g.doneAt)}</small>` : g.note && html`<small>${g.note}</small>`}</button>
+  return html`<div class=${cx('goal', s.done && 'done')}><${Check} on=${s.done} color=${color} label=${`Alcancei: ${g.title}`} onChange=${check} /><div class="grow"><button type="button" class="row-main press" onClick=${() => openGoal(g)}><strong>${g.title}</strong>${g.month && html`<small>só em ${MONTHS[g.month - 1]}</small>`}${s.done && g.doneAt ? html`<small>alcançada em ${fmtDay(g.doneAt)}</small>` : g.note && html`<small>${g.note}</small>`}</button>
     ${s.target > 0 && html`<${Bar} value=${s.current} max=${s.target} color=${color} label=${g.title} /><div class="goal-n">${g.auto ? html`<b class="num">${n(s.current)}</b>` : html`<div class="stepn"><${IconBtn} icon="minus" size=${16} label=${`Menos um em ${g.title}`} disabled=${s.current <= 0} onClick=${() => update(s.current - 1)} /><input type="text" inputmode="decimal" aria-label=${`Progresso de ${g.title}`} value=${text ?? String(s.current).replace('.', ',')} onInput=${(e) => setText(e.target.value)} onBlur=${(e) => text != null && update(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter') e.target.blur(); }} /><${IconBtn} icon="plus" size=${16} label=${`Mais um em ${g.title}`} onClick=${() => update(s.current + 1)} /></div>`}<span>de ${n(s.target)} ${g.unit || ''}</span><b class="num pct">${pct(s.current, s.target)}%</b></div>`}</div></div>`;
 }
 export default function Metas() {

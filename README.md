@@ -4,6 +4,12 @@ Um painel para organizar a vida inteira em um lugar só, rodando no seu próprio
 
 ![Tela de início no computador](docs/inicio.jpg)
 
+![Minha semana no computador](docs/semana.jpg)
+
+![Meu dia, sono, hábitos e livros no celular](docs/meu-dia.jpg)
+
+![Diário, autocuidado, skin care e nerd out no celular](docs/cuidar.jpg)
+
 ![Início, 52 primeiras vezes, filmes e finanças no celular](docs/celular.jpg)
 
 As fotos usam dados de exemplo.
@@ -11,13 +17,20 @@ As fotos usam dados de exemplo.
 ## O que tem dentro
 
 - **Caixa de entrada:** escreva uma frase ("pagar internet dia 5 R$ 100", "ler Dom Casmurro") e ela vai para o lugar certo. São regras, sem IA e sem custo. Quando você muda o lugar, ela aprende.
+- **Meu dia:** tarefas de hoje, três anéis de progresso, foco de 25 minutos, humor, água, sono, passos, suplementos, medalhas, Top 10 do ano e quadro dos sonhos.
 - **Estudos:** ENEM (conteúdos por prioridade, revisão espaçada, simulados e redações), assuntos por diversão, idiomas com revisão de palavras, dúvidas.
-- **Rotina:** tarefas por lista, calendário (semana em blocos, mês, eventos com feriados nacionais, aniversários), hábitos, casa, finanças.
-- **Cultura:** livros, filmes e séries com nota, "onde parei" e retrospectiva do ano.
-- **Vida:** treino, cardápio e receitas, CNH, viagens com mapa, wishlist, 52 primeiras vezes.
+- **Rotina:** tarefas por lista, calendário (minha semana com foco e números, horários em blocos, mês, eventos com feriados nacionais, aniversários). Escreva "dentista ter 16h" e entra no horário, hábitos, casa, finanças.
+- **Eu:** diário guiado com três perguntas por dia e leitura do mês, autocuidado (unhas, cabelo, consultas, exames) que calcula a próxima vez, skin care com a ordem dos produtos e o que comprar, treino, cardápio e receitas.
+- **Nerd out:** roleta de ideias, hobbies, descobertas e desafios curtos para a hora de abrir o feed.
+- **Cultura:** livros com sequência, estante e trilha de perguntas, filmes e séries com nota, "onde parei" e retrospectiva do ano.
+- **Vida:** CNH, viagens com mapa, wishlist, 52 primeiras vezes.
 - **Metas** por ano, com barra de progresso.
 
-Funciona no celular e no computador, tem tema claro e escuro e pode ser adicionado à tela inicial.
+Funciona no celular e no computador, tem tema claro e escuro, cores pastéis para os ícones (em Ajustes) e pode ser adicionado à tela inicial.
+
+### As perguntas da trilha de leitura
+
+O painel não usa chave de IA. Em Livros, Trilha, ele copia um pedido pronto; você cola em uma conversa com o Claude e traz a resposta de volta. Também dá para escrever as suas perguntas.
 
 ## Instalar
 

@@ -27,6 +27,8 @@
   --shadow: light-dark(rgb(74 23 102 / .16), rgb(0 0 0 / .5));
   --c0: light-dark(#7a2bc0, #9b5de0); --c1: light-dark(#f06ca8, #e86ba6); --c2: light-dark(#4f46c4, #6a60e6); --c3: light-dark(#d6246e, #d93a78);
   --c4: light-dark(#a98af0, #a286eb); --c5: light-dark(#8f1d6b, #a93a86); --c6: light-dark(#e08ac8, #d07bc0); --c7: light-dark(#6d6bd9, #5b55c8);
+  /* pastéis dos ícones */
+  --p0: #f9c3d8; --p1: #fbcfb2; --p2: #f7e19c; --p3: #d3e7ac; --p4: #b3e4cb; --p5: #b3d9f5; --p6: #cbc6f9; --p7: #e3c5f4; --p8: #f8b9b3; --p9: #e4d5c1;
   --accent: var(--purple);
   --ease: cubic-bezier(.32, .72, 0, 1);
   --side-w: 15.5rem;

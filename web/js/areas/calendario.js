@@ -1,4 +1,4 @@
-import { html, useState, useRef, useLayoutEffect, Page, Card, Tabs, Btn, IconBtn, Empty, Chip, Icon, go, cx, plural, Switch, isWide } from '../lib/ui.js';
+import { html, useState, useRef, useLayoutEffect, Page, Card, Tabs, Btn, IconBtn, Empty, Chip, Icon, go, cx, plural, Switch } from '../lib/ui.js';
 import { all, add, set, prefs, setPrefs } from '../lib/store.js';
 import { openForm, removable } from '../lib/form.js';
 import { today, addDays, monday, WEEK3, MONTHS, MONTHS3, fmtMonth, addMonths, monthOf, daysInMonth, weekday, cap, countdown, diffDays, fmtDay, parts, relDay } from '../lib/dates.js';
@@ -6,6 +6,7 @@ import { agenda, TYPES, EVENT_TYPES, nextBirthday } from '../lib/agenda.js';
 import { EDIT } from '../lib/nav.js';
 import { AgendaRow } from '../lib/agenda-row.js';
 import { buzz } from '../lib/spring.js';
+import { Semana, QuickLine } from './semana.js';
 import { toast } from '../lib/toast.js';
 
 export const openEvent = (e = {}, occurrence) => openForm({
@@ -143,8 +144,8 @@ function Birthdays() {
     <div class="cols cols-3">${months.map((m) => html`<${Card} key=${m} title=${cap(MONTHS[m - 1])}><div class="rows">${list.filter((b) => b.month === m).sort((a, b) => a.day - b.day).map((b) => { const age = b.year ? Number(b.next.slice(0, 4)) - b.year : null; return html`<button type="button" class="row press" onClick=${() => openBirthday(b)}><b class="day-n num">${b.day}</b><span class="row-main"><strong>${b.name}</strong>${age != null && html`<small>faz ${age} anos</small>`}</span><span class=${cx('row-end', diffDays(now, b.next) <= 7 && 'late')}>${countdown(b.next)}</span></button>`; })}</div><//>`)}</div>`;
 }
 export default function Calendario({ tab }) {
-  const view = ['semana', 'mes', 'eventos', 'aniversarios'].includes(tab) ? tab : isWide() ? 'semana' : 'mes';
+  const view = ['semana', 'horarios', 'mes', 'eventos', 'aniversarios'].includes(tab) ? tab : 'semana';
   return html`<${Page} title="Calendário" cls="calendar" actions=${html`<${Btn} kind="primary" icon="plus" onClick=${() => (view === 'aniversarios' ? openBirthday() : openEvent())}>${view === 'aniversarios' ? 'Novo aniversário' : 'Novo evento'}<//>`}>
-    <${Tabs} label="Tipo de calendário" value=${view} onChange=${(v) => go(`calendario/${v}`)} options=${[['semana', 'Semana'], ['mes', 'Mês'], ['eventos', 'Eventos'], ['aniversarios', 'Aniversários']]} />
-    ${view === 'semana' ? html`<${Week} />` : view === 'mes' ? html`<${Month} />` : view === 'eventos' ? html`<${Events} />` : html`<${Birthdays} />`}<//>`;
+    <${Tabs} label="Tipo de calendário" value=${view} onChange=${(v) => go(`calendario/${v}`)} options=${[['semana', 'Minha semana'], ['horarios', 'Horários'], ['mes', 'Mês'], ['eventos', 'Eventos'], ['aniversarios', 'Aniversários']]} />
+    ${view === 'semana' ? html`<${Semana} />` : view === 'horarios' ? html`<${QuickLine} /><${Week} />` : view === 'mes' ? html`<${Month} />` : view === 'eventos' ? html`<${Events} />` : html`<${Birthdays} />`}<//>`;
 }

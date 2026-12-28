@@ -1,5 +1,6 @@
 export const AREAS = [
   { id: 'inicio', label: 'Início', icon: 'house', fixed: true },
+  { id: 'dia', label: 'Meu dia', icon: 'sun', fixed: true },
   { id: 'entrada', label: 'Caixa de entrada', icon: 'inbox', fixed: true },
   { id: 'enem', label: 'ENEM', icon: 'graduation-cap', group: 'Estudos' },
   { id: 'diversao', label: 'Por diversão', icon: 'lightbulb', group: 'Estudos' },
@@ -10,9 +11,13 @@ export const AREAS = [
   { id: 'habitos', label: 'Hábitos', icon: 'flame', group: 'Rotina' },
   { id: 'casa', label: 'Casa', icon: 'brush-cleaning', group: 'Rotina' },
   { id: 'financas', label: 'Finanças', icon: 'wallet', group: 'Rotina' },
+  { id: 'diario', label: 'Diário guiado', icon: 'notebook-pen', group: 'Eu' },
+  { id: 'cuidado', label: 'Autocuidado', icon: 'hand-heart', group: 'Eu' },
+  { id: 'skincare', label: 'Skin care', icon: 'droplet', group: 'Eu' },
+  { id: 'treino', label: 'Treino e alimentação', icon: 'dumbbell', group: 'Eu' },
+  { id: 'nerd', label: 'Nerd out', icon: 'telescope', group: 'Cultura' },
   { id: 'livros', label: 'Livros', icon: 'book-open', group: 'Cultura' },
   { id: 'filmes', label: 'Filmes e séries', icon: 'clapperboard', group: 'Cultura' },
-  { id: 'treino', label: 'Treino e alimentação', icon: 'dumbbell', group: 'Vida' },
   { id: 'cnh', label: 'CNH', icon: 'car', group: 'Vida' },
   { id: 'viagens', label: 'Viagens e rolês', icon: 'plane', group: 'Vida' },
   { id: 'wishlist', label: 'Wishlist', icon: 'gift', group: 'Vida' },
@@ -28,5 +33,6 @@ export const FOUND = {
   doubt: ['title', 'duvidas', 'circle-question-mark'], habit: ['name', 'habitos', 'flame'], chore: ['title', 'casa/rotina', 'brush-cleaning'], shop: ['title', 'casa/compras', 'shopping-cart'],
   tx: ['desc', 'financas', 'wallet'], bill: ['desc', 'financas', 'receipt'], saving: ['name', 'financas', 'piggy-bank'], book: ['title', 'livros', 'book-open'], watch: ['title', 'filmes', 'clapperboard'],
   recipe: ['title', 'treino/receitas', 'utensils'], trip: ['title', 'viagens', 'plane'], outing: ['title', 'viagens/roles', 'map-pin'], wish: ['title', 'wishlist', 'gift'],
+  care: ['title', 'cuidado', 'hand-heart'], product: ['name', 'skincare/produtos', 'droplet'], dream: ['title', 'dia/sonhos', 'image'], hobby: ['title', 'nerd/hobbies', 'palette'], discovery: ['title', 'nerd/descobertas', 'telescope'],
   first: ['title', 'primeiras/ideias', 'sparkles'], goal: ['title', 'metas', 'target'], cnhstep: ['title', 'cnh', 'car'],
 };

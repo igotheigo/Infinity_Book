@@ -62,6 +62,12 @@ const CASES = [
   ['cinema com o Pedro sexta 20h', 'event', { date: '2027-01-01', time: '20:00', type: 'festa' }],
   ['pagar a Joana 50 reais', 'task:financas', { value: 5000 }],
   ['ganhei 50 reais', 'in', { desc: 'Entrada', value: 5000 }],
+  ['dentista ter 16h', 'event', { title: 'Dentista', date: '2026-12-29', time: '16:00' }],
+  ['cinema sex às 20h', 'event', { date: '2027-01-01', time: '20:00' }],
+  ['ler Dom Quixote às 21h', 'book', { title: 'Dom Quixote' }],
+  ['fazer as unhas sexta', 'care', { title: 'Unhas', every: 15, next: '2027-01-01' }],
+  ['cortar o cabelo sáb 10h', 'event', { date: '2027-01-02', time: '10:00' }],
+  ['comprar protetor solar 60 reais', 'skin', { name: 'Protetor solar', status: 'want', price: 6000, step: 'protetor' }],
   ['imprimir a segunda via do diploma', 'task:pessoal', { due: undefined }],
 ];
 for (const [text, dest, want] of CASES) {

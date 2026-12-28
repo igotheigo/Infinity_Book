@@ -1,9 +1,9 @@
-import { html, render, useState, useEffect, useRef, useStore, Icon, IconBtn, Btn, SheetHost, ToastHost, SheetHead, openSheet, route, go, cx, Empty, sheetOpen } from './lib/ui.js';
+import { html, render, useState, useEffect, useRef, useStore, Icon, IconBtn, Btn, SheetHost, ToastHost, SheetHead, openSheet, route, go, cx, Empty, sheetOpen, AreaIcon, tint } from './lib/ui.js';
 import { call, openBook, closeBook, status, all, prefs, everything, get } from './lib/store.js';
 import { AREAS, EDIT, FOUND } from './lib/nav.js';
 import { openCapture } from './lib/capture-box.js';
 import { pending } from './lib/capture.js';
-import { today } from './lib/dates.js';
+import { today, addDays } from './lib/dates.js';
 import { openForm } from './lib/form.js';
 import { toast } from './lib/toast.js';
 import Inicio from './areas/inicio.js';
@@ -24,25 +24,33 @@ import Cnh from './areas/cnh.js';
 import Viagens from './areas/viagens.js';
 import Wishlist from './areas/wishlist.js';
 import Primeiras from './areas/primeiras.js';
+import Dia from './areas/dia.js';
+import Diario from './areas/diario.js';
+import Cuidado from './areas/cuidado.js';
+import Skincare from './areas/skincare.js';
+import Nerd from './areas/nerd.js';
+import * as focus from './lib/focus.js';
+import { careNext, careDated } from './lib/care.js';
 import Metas from './areas/metas.js';
 import Ajustes, { passwordFields } from './areas/ajustes.js';
 
-const VIEWS = { inicio: Inicio, entrada: Entrada, tarefas: Tarefas, calendario: Calendario, habitos: Habitos, casa: Casa, financas: Financas, enem: Enem, diversao: Diversao, idiomas: Idiomas, duvidas: Duvidas, livros: Livros, filmes: Filmes, treino: Treino, cnh: Cnh, viagens: Viagens, wishlist: Wishlist, primeiras: Primeiras, metas: Metas, ajustes: Ajustes };
+const VIEWS = { inicio: Inicio, dia: Dia, diario: Diario, cuidado: Cuidado, skincare: Skincare, nerd: Nerd, entrada: Entrada, tarefas: Tarefas, calendario: Calendario, habitos: Habitos, casa: Casa, financas: Financas, enem: Enem, diversao: Diversao, idiomas: Idiomas, duvidas: Duvidas, livros: Livros, filmes: Filmes, treino: Treino, cnh: Cnh, viagens: Viagens, wishlist: Wishlist, primeiras: Primeiras, metas: Metas, ajustes: Ajustes };
 export const Logo = ({ size = 40 }) => html`<svg class="logo" width=${size} height=${size * 0.56} viewBox="0 0 100 56" aria-hidden="true"><defs><linearGradient id="lg" x1="0" x2="1"><stop class="rib-a" offset="0" /><stop class="rib-b" offset="1" /></linearGradient></defs><path fill="none" stroke="url(#lg)" stroke-width="13" stroke-linecap="round" d="M50 28C38 10 8 4 8 28s30 18 42 0 42-24 42 0-30 18-42 0Z" /></svg>`;
 
 const visible = () => { const hidden = prefs().hidden || []; return AREAS.filter((a) => a.fixed || !hidden.includes(a.id)); };
 const badge = (id) => {
   if (id === 'entrada') { const n = pending().length; return n ? html`<span class="badge badge-hot">${n}</span>` : null; }
   if (id === 'tarefas') { const n = all('task').filter((t) => !t.done && t.due && t.due <= today()).length; return n ? html`<span class="badge">${n}</span>` : null; }
+  if (id === 'cuidado') { const n = all('care').filter((c) => !c.paused && careDated(c) && careNext(c) <= addDays(today(), 7)).length; return n ? html`<span class="badge">${n}</span>` : null; }
   return null;
 };
 function Nav({ area }) {
   let group = null;
-  return html`<nav aria-label="Telas">${visible().map((a) => { const head = a.group && a.group !== group ? html`<p class="nav-group">${a.group}</p>` : a.id === 'ajustes' ? html`<div class="nav-gap"></div>` : null; group = a.group; return html`${head}<a class="nav-item" key=${a.id} href=${`#/${a.id}`} data-nav=${a.id} aria-current=${a.id === area ? 'page' : undefined}><${Icon} name=${a.icon} size=${19} /><span>${a.label}</span>${badge(a.id)}</a>`; })}</nav>`;
+  return html`<nav aria-label="Telas">${visible().map((a) => { const head = a.group && a.group !== group ? html`<p class="nav-group">${a.group}</p>` : a.id === 'ajustes' ? html`<div class="nav-gap"></div>` : null; group = a.group; return html`${head}<a class="nav-item" key=${a.id} href=${`#/${a.id}`} data-nav=${a.id} aria-current=${a.id === area ? 'page' : undefined}><${AreaIcon} id=${a.id} /><span>${a.label}</span>${badge(a.id)}</a>`; })}</nav>`;
 }
 function openAll(area, user) {
   const groups = [...new Set(visible().map((a) => a.group || ''))];
-  openSheet(({ dismiss, drag }) => html`<${SheetHead} title=${`Livro de ${user.name.split(' ')[0]}`} drag=${drag} right=${html`<${IconBtn} icon="x" label="Fechar" onClick=${dismiss} />`} /><div class="sheet-body all-areas">${groups.map((g) => html`<div>${g && html`<h3 class="group-title">${g}</h3>`}<div class="area-grid">${visible().filter((a) => (a.group || '') === g).map((a) => html`<button type="button" class=${cx('press', a.id === area && 'on')} onClick=${() => go(a.id)}><span><${Icon} name=${a.icon} size=${22} /></span>${a.label}${badge(a.id)}</button>`)}</div></div>`)}</div>`, { title: 'Todas as telas' });
+  openSheet(({ dismiss, drag }) => html`<${SheetHead} title=${`Livro de ${user.name.split(' ')[0]}`} drag=${drag} right=${html`<${IconBtn} icon="x" label="Fechar" onClick=${dismiss} />`} /><div class="sheet-body all-areas">${groups.map((g) => html`<div>${g && html`<h3 class="group-title">${g}</h3>`}<div class="area-grid">${visible().filter((a) => (a.group || '') === g).map((a) => html`<button type="button" class=${cx('press', a.id === area && 'on')} onClick=${() => go(a.id)}>${tint(a.id) != null ? html`<${AreaIcon} id=${a.id} size=${26} />` : html`<span><${Icon} name=${a.icon} size=${22} /></span>`}${a.label}${badge(a.id)}</button>`)}</div></div>`)}</div>`, { title: 'Todas as telas' });
 }
 const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function openSearch() {
@@ -76,7 +84,7 @@ function Shell({ user, setUser, signOut }) {
     <aside class="side"><div class="brand"><${Logo} /><div><strong>Infinity Book</strong><span>Livro de ${user.name.split(' ')[0]}</span></div></div><${Nav} area=${area} /></aside>
     <div class="content"><div class="top"><button type="button" class="search-btn press" onClick=${openSearch}><${Icon} name="search" size=${18} /><span>Buscar em tudo</span><kbd class="only-wide">Ctrl K</kbd></button><${Sync} /><span class="only-wide"><${Btn} kind="primary" icon="plus" onClick=${openCapture}>Guardar<//></span></div>
       <main id="conteudo" tabindex="-1" ref=${main}><${View} key=${area} tab=${r.tab} user=${user} setUser=${setUser} signOut=${signOut} /></main></div>
-    <nav class="tabbar" aria-label="Atalhos">${tab('inicio', 'house', 'Início')}${tab('tarefas', 'square-check-big', 'Tarefas')}<button type="button" class="tab-plus" data-nav="entrada" aria-label="Guardar algo" onClick=${openCapture}><span><${Icon} name="plus" size=${26} /></span></button>${tab('calendario', 'calendar', 'Agenda')}<button type="button" data-nav="menu" onClick=${() => openAll(area, user)}><${Icon} name="layout-grid" size=${23} />Tudo${pending().length > 0 && badge('entrada')}</button></nav></div>`;
+    <nav class="tabbar" aria-label="Atalhos">${tab('inicio', 'house', 'Início')}${tab('dia', 'sun', 'Meu dia')}<button type="button" class="tab-plus" data-nav="entrada" aria-label="Guardar algo" onClick=${openCapture}><span><${Icon} name="plus" size=${26} /></span></button>${tab('calendario', 'calendar', 'Agenda')}<button type="button" data-nav="menu" onClick=${() => openAll(area, user)}><${Icon} name="layout-grid" size=${23} />Tudo${pending().length > 0 && badge('entrada')}</button></nav></div>`;
 }
 
 function Door({ info, onEnter }) {
@@ -94,11 +102,11 @@ function Door({ info, onEnter }) {
 
 function App() {
   const [info, setInfo] = useState(null); const [user, setUser] = useState(null); const [ready, setReady] = useState(false); const [broken, setBroken] = useState('');
-  const load = async (u) => { setBroken(''); try { await openBook(u.id, () => { closeBook(); setReady(false); setUser(null); check(); toast('Sua sessão terminou. Entre de novo.'); }); setReady(true); } catch (e) { setBroken(e.message); } };
+  const load = async (u) => { setBroken(''); try { await openBook(u.id, () => { closeBook(); setReady(false); setUser(null); check(); toast('Sua sessão terminou. Entre de novo.'); }); focus.boot(u.id); setReady(true); } catch (e) { setBroken(e.message); } };
   const enter = (u) => { setUser(u); if (u.mustChange) return; load(u); };
   const check = async () => { setBroken(''); try { const s = await call('GET', '/api/session'); setInfo(s); if (s.user) enter(s.user); } catch (e) { setBroken(e.message); } };
   useEffect(() => { try { const t = localStorage.getItem('infinity-tema'); if (t) document.documentElement.dataset.theme = t; } catch { /* segue o sistema */ } check(); }, []);
-  const signOut = async () => { try { await call('POST', '/api/logout', {}); } catch { /* sai deste aparelho mesmo assim */ } closeBook(); setReady(false); setUser(null); location.hash = '#/inicio'; check(); };
+  const signOut = async () => { try { await call('POST', '/api/logout', {}); } catch { /* sai deste aparelho mesmo assim */ } focus.halt(); closeBook(); setReady(false); setUser(null); location.hash = '#/inicio'; check(); };
   const change = () => openForm({ title: 'Escolha a sua senha', value: {}, fields: [{ ...passwordFields[0], label: 'Senha provisória' }, passwordFields[1]], onSave: async (v) => { const r = await call('PATCH', '/api/account', v); enter(r.user); } });
   let body;
   if (broken) body = html`<div class="door"><div class="door-card"><${Logo} size=${92} /><h1>Não abriu</h1><p>${broken}</p><${Btn} kind="primary" onClick=${() => (user ? load(user) : check())}>Tentar de novo<//></div></div>`;

@@ -1,10 +1,11 @@
 // Junta em uma linha do tempo tudo o que tem data: eventos, feriados, aniversários, tarefas, contas e viagens.
 import { all, prefs, get } from './store.js';
 import { addDays, weekday, holidays, iso, parts, daysInMonth, dayInMonth, monthOf, addMonths, today } from './dates.js';
+import { careNext, careDated } from './care.js';
 
 export const TYPES = {
   evento: ['Evento', 0], estudo: ['Estudo', 2], prova: ['Prova', 3], saude: ['Saúde', 5], festa: ['Festa e encontro', 1], casa: ['Casa', 6], rotina: ['Rotina', 4],
-  feriado: ['Feriado', 7], aniversario: ['Aniversário', 1], conta: ['Conta', 5], tarefa: ['Tarefa', 0], viagem: ['Viagem', 6],
+  feriado: ['Feriado', 7], aniversario: ['Aniversário', 1], conta: ['Conta', 5], tarefa: ['Tarefa', 0], viagem: ['Viagem', 6], cuidado: ['Autocuidado', 4],
 };
 export const EVENT_TYPES = ['evento', 'estudo', 'prova', 'saude', 'festa', 'casa', 'rotina'];
 
@@ -34,6 +35,8 @@ export function agenda(from, to, { routine = true, tasks = true, bills = true, s
   if (tasks) for (const t of all('task')) if (t.due && !t.done) push(t.due, 'tarefa', t.title, { kind: 'task', item: t, time: t.time });
   if (bills) for (let m = monthOf(from); m <= monthOf(to); m = addMonths(m, 1)) for (const b of billsIn(m)) push(b.date, 'conta', b.desc, { kind: 'bill', item: b, paid: Boolean(b.paid) });
   for (const t of all('trip')) if (t.start) push(t.start, 'viagem', t.title, { kind: 'trip', item: t });
+  const now = today();
+  for (const c of all('care')) if (!c.paused && careDated(c)) { const d = careNext(c, now); push(d < now ? now : d, 'cuidado', c.title, { kind: 'care', item: c, time: c.next ? c.time : undefined }); }
   const exam = prefs().examDate;
   if (exam) push(exam, 'prova', 'ENEM', { kind: 'exam' });
   return out.sort((a, b) => (a.date + (a.time || '')) < (b.date + (b.time || '')) ? -1 : 1);

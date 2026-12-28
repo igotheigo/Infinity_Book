@@ -1,6 +1,7 @@
 import { h, html, render, useState, useEffect, useLayoutEffect, useRef, useMemo } from '../vendor/preact-htm.js';
 import ICONS from './icon-paths.js';
-import { subscribe } from './store.js';
+import { subscribe, prefs } from './store.js';
+import { AREAS } from './nav.js';
 import { Spring, Tracker, project, rubberband, reduced, buzz } from './spring.js';
 import { toasts, onToasts, dismiss } from './toast.js';
 
@@ -33,8 +34,11 @@ export const Icon = ({ name, size = 20, cls }) => html`<svg class=${cx('icon', c
 export const Btn = ({ icon, children, kind = 'soft', cls, small, ...rest }) => html`<button type="button" ...${rest} class=${cx('btn', `btn-${kind}`, small && 'btn-small', cls)}>${icon && html`<${Icon} name=${icon} size=${small ? 16 : 18} />`}${children && html`<span>${children}</span>`}</button>`;
 export const IconBtn = ({ icon, label, cls, size = 20, ...rest }) => html`<button type="button" ...${rest} class=${cx('icon-btn', cls)} aria-label=${label} title=${label}><${Icon} name=${icon} size=${size} /></button>`;
 
+// Ícone de uma tela, com a cor pastel que a pessoa escolheu em Ajustes.
+export const tint = (id) => prefs().icons?.[id];
+export const AreaIcon = ({ id, size = 19, cls }) => { const a = AREAS.find((x) => x.id === id); const c = tint(id); return c == null ? html`<${Icon} name=${a.icon} size=${size} />` : html`<span class=${cx('pastel', cls)} style=${{ '--p': `var(--p${c})` }}><${Icon} name=${a.icon} size=${size - 2} /></span>`; };
 export const Page = ({ title, sub, actions, children, cls }) => html`<div class=${cx('page', cls)}>
-  <header class="page-head"><div><h1>${title}</h1>${sub && html`<p class="sub">${sub}</p>`}</div>${actions && html`<div class="page-actions">${actions}</div>`}</header>
+  <header class="page-head">${tint(route().area) != null && html`<${AreaIcon} id=${route().area} size=${26} cls="pastel-l" />`}<div class="grow"><h1>${title}</h1>${sub && html`<p class="sub">${sub}</p>`}</div>${actions && html`<div class="page-actions">${actions}</div>`}</header>
   ${children}</div>`;
 export const Card = ({ title, count, note, hint, action, children, cls, accent, as = 'section', ...rest }) => h(as, { ...rest, class: cx('card', cls), style: accent != null ? { '--accent': `var(--c${accent})` } : undefined },
   (title || action) && html`<header class="card-head"><h2>${accent != null && html`<i class="dot"></i>`}${title}${count != null && html`<span class="count">${count}</span>`}</h2>${note && html`<span class="card-note">${note}</span>`}${action}</header>`,
@@ -198,3 +202,5 @@ export function openMenu(title, actions) {
   openSheet(({ close, drag, dismiss: out }) => html`<${SheetHead} title=${title} drag=${drag} right=${html`<${IconBtn} icon="x" label="Fechar" onClick=${out} />`} />
     <div class="menu-list">${actions.filter(Boolean).map((a) => html`<button type="button" class=${a.danger ? 'danger' : ''} onClick=${() => { close(); setTimeout(a.run, 180); }}><${Icon} name=${a.icon} /><span>${a.label}</span></button>`)}</div>`, { title });
 }
+// Faixa com os sete dias, cada um com o quanto já foi feito.
+export const WeekStrip = ({ days, value, now, onChange, label, mark }) => html`<div class="week-strip" role="group" aria-label="Dia da semana">${days.map((d) => { const p = mark ? mark(d) : 0; return html`<button type="button" class=${cx('press', d === now && 'now')} aria-pressed=${d === value ? 'true' : 'false'} onClick=${() => onChange(d)}><small>${label(d)}</small><b class="num">${Number(d.slice(8))}</b><i><u style=${{ transform: `scaleX(${p})` }}></u></i></button>`; })}</div>`;

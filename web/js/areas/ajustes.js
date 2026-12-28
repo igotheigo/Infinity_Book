@@ -1,4 +1,4 @@
-import { html, useState, useEffect, useRef, Page, Card, Tabs, Btn, IconBtn, Switch, openMenu, openSheet, SheetHead, Icon } from '../lib/ui.js';
+import { html, useState, useEffect, useRef, Page, Card, Tabs, Btn, IconBtn, Switch, openMenu, openSheet, SheetHead, Icon, AreaIcon, tint } from '../lib/ui.js';
 import { prefs, setPrefs, call, get, del, pull, everything, commit, putOp } from '../lib/store.js';
 import { openForm } from '../lib/form.js';
 import { AREAS } from '../lib/nav.js';
@@ -17,6 +17,12 @@ function People({ me }) {
     <div class="field field-row"><label>Deixar criar conta na tela de entrada<small>Desligado, só você cria contas.</small></label><${Switch} label="Deixar criar conta na tela de entrada" on=${data.signup} onChange=${(open) => call('POST', '/api/admin/signup', { open }).then((r) => setData({ ...data, ...r }))} /></div>`}<//>`;
 }
 
+// Cores pastéis dos ícones: um conjunto pronto ou uma por uma.
+const PASTELS = ['Rosa', 'Pêssego', 'Manteiga', 'Pistache', 'Menta', 'Céu', 'Lavanda', 'Lilás', 'Coral', 'Areia'];
+const SETS = [['Roxo original', () => null], ['Pastéis coloridos', (i) => (i * 3) % 10], ['Rosas e lilases', (i) => [0, 7, 6, 8][i % 4]], ['Frutas claras', (i) => [1, 2, 0, 3][i % 4]], ['Mar e campo', (i) => [5, 4, 3, 6][i % 4]]];
+const pickColor = (a) => openSheet(({ close, dismiss, drag }) => html`<${SheetHead} title=${a.label} drag=${drag} right=${html`<${IconBtn} icon="x" label="Fechar" onClick=${dismiss} />`} /><div class="sheet-body"><div class="pastel-pick">${PASTELS.map((name, i) => html`<button type="button" class="press" aria-pressed=${tint(a.id) === i ? 'true' : 'false'} onClick=${() => { setPrefs({ icons: { ...prefs().icons, [a.id]: i } }); close(); }}><span class="pastel" style=${{ '--p': `var(--p${i})` }}><${Icon} name=${a.icon} size=${24} /></span>${name}</button>`)}<button type="button" class="press" aria-pressed=${tint(a.id) == null ? 'true' : 'false'} onClick=${() => { const next = { ...prefs().icons }; delete next[a.id]; setPrefs({ icons: next }); close(); }}><span class="tile-icon"><${Icon} name=${a.icon} size=${24} /></span>Sem cor</button></div></div>`, { title: a.label });
+const IconColors = () => html`<${Card} title="Cores dos ícones" hint="Escolha um conjunto ou toque em um ícone para mudar só ele."><div class="chips">${SETS.map(([name, fn]) => html`<button type="button" onClick=${() => { const before = prefs().icons || null; const map = Object.fromEntries(AREAS.map((a, i) => [a.id, fn(i)]).filter(([, c]) => c != null)); setPrefs({ icons: Object.keys(map).length ? map : null }); toast(name, { action: 'Desfazer', onAction: () => setPrefs({ icons: before }) }); }}>${name}</button>`)}</div><div class="icon-grid">${AREAS.map((a) => html`<button type="button" class="press" key=${a.id} onClick=${() => pickColor(a)}>${tint(a.id) != null ? html`<${AreaIcon} id=${a.id} size=${24} />` : html`<span class="tile-icon"><${Icon} name=${a.icon} size=${20} /></span>`}${a.label}</button>`)}</div><//>`;
+
 export const passwordFields = [{ k: 'current', label: 'Senha atual', type: 'password', required: true, autocomplete: 'current-password' }, { k: 'password', label: 'Senha nova', type: 'password', required: true, autocomplete: 'new-password', hint: 'Pelo menos 8 caracteres.', check: (x) => (x.length < 8 ? 'Use pelo menos 8 caracteres.' : null) }];
 export default function Ajustes({ user, setUser, signOut }) {
   const p = prefs(); const hidden = p.hidden || []; const file = useRef(); const learned = Object.keys(get('learn')?.phrases || {}).length;
@@ -29,6 +35,7 @@ export default function Ajustes({ user, setUser, signOut }) {
       <button type="button" class="row press" onClick=${() => call('POST', '/api/account/logout-others').then(() => toast('Os outros aparelhos saíram da conta'))}><span class="tile-icon"><${Icon} name="monitor" size=${18} /></span><span class="row-main"><strong>Sair dos outros aparelhos</strong></span></button>
       <button type="button" class="row press" onClick=${signOut}><span class="tile-icon"><${Icon} name="log-out" size=${18} /></span><span class="row-main"><strong>Sair</strong></span></button></div><//>
     <${Card} title="Aparência"><${Tabs} label="Tema" value=${p.theme || 'auto'} onChange=${(theme) => setPrefs({ theme })} options=${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']]} /><//>
+    <${IconColors} />
     ${user.admin && html`<${People} me=${user} />`}
     <${Card} title="Seus dados"><p class="muted small">${everything().length.toLocaleString('pt-BR')} itens guardados no seu servidor. O arquivo leva tudo, inclusive as fotos.</p><div class="toolbar"><a class="btn btn-soft" href="/api/export" download><${Icon} name="download" size=${18} /><span>Baixar cópia</span></a><${Btn} icon="upload" onClick=${() => file.current.click()}>Importar cópia<//><input type="file" accept="application/json,.json" hidden ref=${file} onChange=${importFile} /></div><//>
   </div><div class="stack">

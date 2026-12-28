@@ -49,7 +49,7 @@ export const allDests = () => [
   ['Estudos', ['enem', 'fun', 'lang', 'doubt'].map((d) => [d, DESTS[d].label])],
   ['Datas', ['event', 'birthday'].map((d) => [d, DESTS[d].label])],
   ['Finanças', [['out', 'Gasto'], ['bill', 'Conta fixa'], ['in', 'Entrada']]],
-  ['Rotina e casa', ['habit', 'chore', 'shop', 'run', 'recipe'].map((d) => [d, DESTS[d].label])],
+  ['Rotina e casa', ['habit', 'chore', 'shop', 'run', 'recipe', 'care', 'skin'].map((d) => [d, DESTS[d].label])],
   ['Cultura', ['book', 'film', 'series'].map((d) => [d, DESTS[d].label])],
   ['Vida', ['trip', 'outing', 'wish', 'first', 'goal'].map((d) => [d, DESTS[d].label])],
 ];

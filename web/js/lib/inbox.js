@@ -71,6 +71,11 @@ export function parse(text, now = todayIso()) {
     const m = low.match(rule); const d = m && fn(m, now);
     if (d) { out.date = d; out.monthDay = /\bdia \d/.test(m[0]) ? Number(d.slice(8)) : null; cut(m.index, m[0].length); break; }
   }
+  // "dentista ter 16h": o dia abreviado só vale quando a frase também tem hora.
+  if (!out.date && out.time) {
+    const m = low.match(/\b(?:na |no |proxima |proximo )?(seg|ter|qua|qui|sex|sab|dom)\b(?! (?:que|de|um|uma)\b)/);
+    if (m && !/Dom [A-ZÀ-Ý]/.test(raw)) { const d = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'].indexOf(m[1]); out.date = addDays(now, (d - weekday(now) + 7) % 7 || 7); cut(m.index, m[0].length); }
+  }
   const y = low.match(/\b(?:em |ate (?:o fim de )?|para |pra )?(20[2-9]\d)\b/);
   if (y) { out.year = +y[1]; cut(y.index, y[0].length); }
   else {
@@ -106,6 +111,8 @@ export const DESTS = {
   run: { label: 'Corridas', route: 'treino' },
   trip: { label: 'Viagens', route: 'viagens' },
   outing: { label: 'Rolês', route: 'viagens/roles' },
+  care: { label: 'Autocuidado', route: 'cuidado' },
+  skin: { label: 'Skin care', route: 'skincare/produtos' },
   wish: { label: 'Wishlist', route: 'wishlist' },
   first: { label: '52 primeiras vezes', route: 'primeiras/ideias' },
   goal: { label: 'Metas', route: 'metas' },
@@ -148,6 +155,8 @@ const RULES = [
   ['trip', R('viagem|viajar|mochilao|passagem|passagens|hospedagem|intercambio'), 7], ['trip', /^(conhecer|visitar) (a |o |as |os )?[a-z]/, 3.5],
   ['outing', R('role|restaurante|cafeteria|barzinho|bar|parque|museu|show|exposicao|passeio|balada|padaria|sorveteria|doceria|feirinha|teatro|praia|trilha'), 4],
   ['task:cnh', R('cnh|detran|autoescola|habilitacao|baliza|aula pratica|aulas praticas|psicotecnico|prova teorica|prova pratica|renach|cnh do brasil'), 8],
+  ['care', R('unha|unhas|manicure|pedicure|sobrancelha|depilacao|limpeza de pele|cortar o cabelo|cortar cabelo|hidratar o cabelo|pintar o cabelo'), 6.5],
+  ['skin', R('serum|protetor solar|filtro solar|hidratante facial|sabonete facial|agua micelar|acido hialuronico|retinol|niacinamida|esfoliante facial|skin care|skincare'), 11],
   ['first', R('primeira vez|nunca fiz|nunca fui|nunca comi|experimentar|pela primeira'), 7.5],
   ['enem', R('enem|vestibular'), 7], ['enem', R(ENEM), 4], ['enem', R('estudar|revisar|resumo de|exercicios de'), 1.5],
   ['task:estudos', R('prova|trabalho da|apostila|caderno|matricula|inscricao|simulado|estudar|revisar'), 2],
@@ -184,7 +193,7 @@ export function classify(text, { now = todayIso(), learned = {}, cats = DEFAULT_
   if (has('pagar') && has(MONTHLY)) plus('bill', 4.5); else if (has('pagar') && p.value) plus('task:financas', 2);
   if (score.bill && has('todo mes|todo dia \\d+|mensal|por mes')) plus('bill', 5);
   if (has('comprar|compras|acabou|falta|faltando|mercado')) { if (has(GROCERY)) plus('shop', 5); if (has(STUFF)) plus('wish', 5); if (has('livro|livros')) plus('wish', 5); }
-  if (p.date && p.time) { plus('event', 6); if (score['task:saude']) plus('event', 2); }
+  if (p.date && p.time) { plus('event', 6); if (score['task:saude']) plus('event', 2); if (score.care) plus('event', 4); }
   else if (p.date || p.time) { if (score.event) plus('event', 5); }
   if (/^(?:ver|rever|assistir) (?:o |a |os |as )?[A-ZÀ-Ý]/i.test(p.text) && /^\S+ (?:o |a |os |as )?[A-ZÀ-Ý]/.test(p.text)) plus('film', 4);
   if (p.year) { plus('goal', 5.5); if (/\b(ler|assistir|correr|juntar|guardar|conhecer|visitar|viajar|aprender|fazer|tirar|passar|ser|ter|comecar|terminar)\b/.test(p.full)) plus('goal', 3); }
@@ -286,6 +295,8 @@ export function build(dest, p, ctx = {}) {
     case 'run': { const km = p.full.match(/(\d+(?:[.,]\d+)?) ?km/); return [{ kind: 'run', data: { date: due && due <= now ? due : now, km: Number(km?.[1].replace(',', '.') || 1), sec: p.minutes ? p.minutes * 60 : undefined } }]; }
     case 'trip': return [{ kind: 'trip', data: { title: strip(p.title, /^(viagem|viajar|mochil[ãa]o|conhecer|visitar)\s+(para |pra |pro |a |o |as |os )?/i), start: due, budget: value } }];
     case 'outing': return [{ kind: 'outing', data: { title: strip(p.title, /^((?:quero |queria )?ir (n[oa]s?|a[os]?|em|para o|para a)|conhecer (o|a)?|visitar (o|a)?|rol[êe]:?)\s+/i), status: 'want', cat: outingCat(p.full), date: due } }];
+    case 'care': return [{ kind: 'care', data: { title: strip(p.title, /^(fazer|marcar|agendar|ir na|ir no)\s+(o |a |os |as )?/i), every: /unha|manicure|pedicure/.test(p.full) ? 15 : /cabelo/.test(p.full) ? 60 : 30, next: due, time: at, color: /unha|manicure/.test(p.full) ? 1 : /cabelo/.test(p.full) ? 5 : 4 } }];
+    case 'skin': return [{ kind: 'product', data: { name: strip(p.title, /^((quero |queria )?comprar|usar|comecar a usar)\s+(um |uma |o |a )?/i), step: skinStep(p.full), status: /\bcomprar|\bquero|\bqueria/.test(p.full) ? 'want' : 'using', slots: /protetor|filtro solar/.test(p.full) ? ['am'] : ['am', 'pm'], price: value } }];
     case 'wish': return [{ kind: 'wish', data: { title: strip(p.title, /^((eu )?(quero|queria)( comprar| ter)?|comprar|wishlist:?|desejo:?)\s+(um |uma |o |a )?/i), price: value, prio: 'mid', link: (p.text.match(/https?:\/\/\S+/) || [])[0] } }];
     case 'first': return [{ kind: 'first', data: { title: strip(p.title, /^(primeira vez:?|pela primeira vez|nunca (fiz|fui|comi):?)\s+/i).replace(/\s*pela primeira vez\s*/i, ''), cat: firstCat(p.full), cost: value || 0, hours: 2 } }];
     case 'goal': {
@@ -300,7 +311,8 @@ export function build(dest, p, ctx = {}) {
 }
 const endTime = (t) => { const [h, m] = t.split(':').map(Number); return h >= 23 ? '23:59' : `${String(h + 1).padStart(2, '0')}:${String(m).padStart(2, '0')}`; };
 const pick = (list, fallback) => (low) => (list.find(([, rule]) => R(rule).test(low)) || [fallback])[0];
-const eventType = pick([['prova', 'prova|simulado|vestibular|enem'], ['saude', 'consulta|dentista|medico|medica|exame|vacina|terapia'], ['festa', 'festa|show|churrasco|balada|casamento|formatura|jantar|almoco|cinema'], ['estudo', 'aula|estudar|curso|revisar|revisao'], ['casa', 'faxina|encanador|eletricista|entrega|diarista']], 'evento');
+const skinStep = pick([['limpeza', 'sabonete|agua micelar|limpeza'], ['esfoliante', 'esfoliante'], ['tonico', 'tonico'], ['hidratante', 'hidratante|creme'], ['protetor', 'protetor|filtro solar']], 'serum');
+export const eventType = pick([['prova', 'prova|simulado|vestibular|enem'], ['saude', 'consulta|dentista|medico|medica|exame|vacina|terapia'], ['festa', 'festa|show|churrasco|balada|casamento|formatura|jantar|almoco|cinema'], ['estudo', 'aula|estudar|curso|revisar|revisao'], ['casa', 'faxina|encanador|eletricista|entrega|diarista']], 'evento');
 const enemArea = pick([['mat', 'matematica|porcentagem|razao|regra de tres|funcao|funcoes|logaritmo|geometria|trigonometria|probabilidade|estatistica|combinatoria'], ['nat', 'biologia|ecologia|genetica|citologia|evolucao|fisiologia|botanica|quimica|estequiometria|organica|termoquimica|eletroquimica|fisica|cinematica|dinamica|newton|termodinamica|ondulatoria|optica|eletricidade|eletromagnetismo'], ['hum', 'historia|geografia|geopolitica|urbanizacao|filosofia|sociologia|brasil|ditadura|vargas|guerra'], ['red', 'redacao']], 'ling');
 const spendCat = (low, fallback = 'outros') => pick([['mercado', 'mercado|supermercado|feira|hortifruti|acougue'], ['alimentacao', 'almoco|jantar|lanche|ifood|restaurante|pizza|cafe|padaria|comida|hamburguer|acai'], ['transporte', 'uber|99|onibus|metro|gasolina|combustivel|estacionamento|pedagio|passagem|taxi|oficina'], ['moradia', 'aluguel|condominio|luz|energia|agua|internet|gas|iptu'], ['saude', 'farmacia|remedio|consulta|dentista|exame|plano de saude|academia'], ['educacao', 'curso|livro|livros|apostila|material|faculdade|escola|inscricao'], ['lazer', 'cinema|show|bar|jogo|netflix|spotify|viagem|festa|passeio|streaming']], fallback)(low);
 const outingCat = pick([['comer', 'restaurante|cafeteria|cafe|padaria|sorveteria|doceria|pizzaria|hamburgueria'], ['noite', 'bar|barzinho|balada|show|festa'], ['cultura', 'museu|exposicao|teatro|cinema|biblioteca|livraria'], ['natureza', 'parque|praia|trilha|cachoeira|serra|jardim']], 'passeio');
