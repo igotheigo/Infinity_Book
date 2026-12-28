@@ -1,0 +1,12 @@
+{
+  "name": "infinity-book",
+  "version": "1.0.0",
+  "description": "Painel pessoal para organizar a vida: cada pessoa com o seu, separado dos outros.",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test --test-reporter=spec \"test/*.test.js\""
+  }
+}

@@ -1,0 +1,24 @@
+services:
+  infinity-book:
+    build: .
+    image: infinity-book:local
+    container_name: infinity-book
+    restart: unless-stopped
+    init: true
+    environment:
+      TZ: ${TZ:-America/Sao_Paulo}
+    # Só a própria máquina alcança esta porta. Quem publica em HTTPS é o Tailscale (veja o README).
+    ports:
+      - "127.0.0.1:${PORTA_LOCAL:-8095}:8080"
+    volumes:
+      - ./data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, SETGID, SETUID]
+    security_opt:
+      - no-new-privileges:true
+    labels:
+      # A imagem é montada aqui mesmo, então o Watchtower não tem de onde atualizar.
+      com.centurylinklabs.watchtower.enable: "false"

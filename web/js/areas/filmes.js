@@ -1,0 +1,69 @@
+import { html, useState, useRef, useEffect, Page, Card, Btn, IconBtn, Empty, Tabs, Bar, Cover, StarsView, starText, openSheet, plural, go, Icon, cx } from '../lib/ui.js';
+import { all, add, set } from '../lib/store.js';
+import { openForm, removable } from '../lib/form.js';
+import { today, fmtDay, MONTHS, cap } from '../lib/dates.js';
+import { EDIT } from '../lib/nav.js';
+import { toast } from '../lib/toast.js';
+import { Spring, Tracker, project, rubberband, buzz } from '../lib/spring.js';
+
+const GENRES = ['Ação', 'Animação', 'Aventura', 'Comédia', 'Crime', 'Documentário', 'Drama', 'Fantasia', 'Ficção científica', 'Musical', 'Romance', 'Suspense', 'Terror'];
+const WHERE = ['Netflix', 'Prime Video', 'Disney+', 'Max', 'Globoplay', 'Apple TV+', 'Crunchyroll', 'YouTube', 'Cinema', 'Jellyfin', 'TV'];
+export const openWatch = (w = {}) => openForm({
+  title: w.id ? (w.type === 'series' ? 'Série' : 'Filme') : 'Novo título', value: { type: 'film', status: 'done', ...w },
+  fields: [{ k: 'title', label: 'Título', required: true }, { k: 'type', label: 'O que é', type: 'chips', required: true, options: [['film', 'Filme'], ['series', 'Série']] }, { k: 'status', label: 'Situação', type: 'chips', required: true, options: [['want', 'Quero ver'], ['watching', 'Vendo'], ['done', 'Já vi']] },
+    { k: 'genre', label: 'Gênero', list: () => [...new Set([...GENRES, ...all('watch').map((x) => x.genre).filter(Boolean)])] }, { k: 'where', label: 'Onde assisti', list: () => [...new Set([...WHERE, ...all('watch').map((x) => x.where).filter(Boolean)])] },
+    { k: 'season', label: 'Temporada', type: 'number', step: 1, min: 1, half: true, when: (v) => v.type === 'series' && v.status !== 'want' }, { k: 'ep', label: 'Parei no episódio', type: 'number', step: 1, half: true, when: (v) => v.type === 'series' && v.status === 'watching', check: (x, v) => (v.eps && x > v.eps ? `A temporada tem ${v.eps}.` : null) }, { k: 'eps', label: 'Episódios na temporada', type: 'number', step: 1, min: 1, half: true, when: (v) => v.type === 'series' && v.status === 'watching' },
+    { k: 'date', label: 'Quando vi', type: 'date', when: (v) => v.status === 'done' }, { k: 'rating', label: 'Nota', type: 'stars', when: (v) => v.status === 'done' }, { k: 'who', label: 'Para quem eu indicaria', placeholder: 'quem ama plot twist', when: (v) => v.status === 'done' }, { k: 'note', label: 'Comentário', type: 'textarea', rows: 2 }, { k: 'cover', label: 'Cartaz', type: 'photo' }],
+  onSave: (v) => { const data = { ...v, ...(v.status === 'done' && !v.date ? { date: today() } : {}) }; if (w.id) set(w.id, data); else add('watch', data); }, onDelete: removable(w, 'Título apagado'),
+});
+EDIT.watch = openWatch;
+const next = (w) => { buzz(); const ep = (w.ep || 0) + 1; if (w.eps && ep >= w.eps) { set(w.id, { ep: w.eps, status: 'done', date: today() }); toast(`${w.title}: temporada terminada`, { action: 'Dar nota', onAction: () => openWatch({ ...w, ep: w.eps, status: 'done', date: today() }) }); } else set(w.id, { ep }); };
+
+const tally = (list, key) => Object.entries(list.reduce((m, w) => { if (w[key]) m[w[key]] = (m[w[key]] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]);
+export const seenIn = (year) => all('watch').filter((w) => w.status === 'done' && w.date?.startsWith(String(year)));
+
+function openWrapped(year) {
+  const seen = seenIn(year).sort((a, b) => (a.date < b.date ? -1 : 1)); const films = seen.filter((w) => w.type !== 'series').length; const genres = tally(seen, 'genre'); const where = tally(seen, 'where'); const months = Array.from({ length: 12 }, (_, i) => seen.filter((w) => Number(w.date.slice(5, 7)) === i + 1).length); const top = months.indexOf(Math.max(...months)); const best = [...seen].filter((w) => w.rating).sort((a, b) => b.rating - a.rating).slice(0, 5); const rated = seen.filter((w) => w.rating); const mean = rated.length ? rated.reduce((s, w) => s + w.rating, 0) / rated.length : 0; const share = seen.filter((w) => w.who).slice(-4);
+  const books = all('book').filter((b) => b.status === 'done' && b.end?.startsWith(String(year))).length;
+  const pages = [
+    html`<p>Seu ${year} na tela</p><b class="w-huge">${seen.length}</b><p>${seen.length === 1 ? 'título' : 'títulos'}: ${plural(films, 'filme', 'filmes')} e ${plural(seen.length - films, 'série', 'séries')}</p>`,
+    genres.length && html`<p>O gênero do ano foi</p><b class="w-big">${genres[0][0]}</b><ol class="w-bars">${genres.slice(0, 5).map(([g, n]) => html`<li><span>${g}</span><i style=${{ width: `${(n / genres[0][1]) * 100}%` }}></i><em>${n}</em></li>`)}</ol>`,
+    html`<p>Você maratonou mais em</p><b class="w-big">${cap(MONTHS[top])}</b><div class="w-months">${months.map((n, i) => html`<span class=${i === top ? 'on' : ''}><i style=${{ height: `${Math.max(4, (n / Math.max(...months)) * 100)}%` }}></i>${MONTHS[i][0].toUpperCase()}</span>`)}</div><p>${plural(months[top], 'título', 'títulos')} em um mês só</p>`,
+    best.length && html`<p>Os seus favoritos</p><ol class="w-list">${best.map((w, i) => html`<li><b>${i + 1}</b><span>${w.title}<small>${starText(w.rating)}</small></span></li>`)}</ol><p>Nota média ${mean.toFixed(1).replace('.', ',')}</p>`,
+    share.length && html`<p>Você indicaria</p><ul class="w-list">${share.map((w) => html`<li><span>${w.title}<small>para ${w.who}</small></span></li>`)}</ul>`,
+    html`<p>${year} em uma tela</p><div class="w-sum"><span><b>${seen.length}</b>títulos</span>${genres[0] && html`<span><b>${genres[0][0]}</b>gênero do ano</span>`}${best[0] && html`<span><b>${best[0].title}</b>favorito</span>`}${where[0] && html`<span><b>${where[0][0]}</b>onde mais assistiu</span>`}${books > 0 && html`<span><b>${books}</b>${books === 1 ? 'livro lido' : 'livros lidos'}</span>`}</div><${Icon} name="infinity" size=${44} />`,
+  ].filter(Boolean);
+  openSheet(({ dismiss }) => {
+    const track = useRef(); const spring = useRef(null); const [at, setAt] = useState(0); const moved = useRef(false);
+    const width = () => track.current.parentElement.clientWidth;
+    if (!spring.current) spring.current = new Spring(0, (x) => { if (track.current) track.current.style.transform = `translateX(${x}px)`; });
+    const to = (i, velocity = 0) => { const k = Math.max(0, Math.min(pages.length - 1, i)); setAt(k); spring.current.to(-k * width(), { velocity, damping: velocity ? 0.86 : 1, response: 0.38 }); };
+    useEffect(() => { const fit = () => spring.current.set(-at * width()); addEventListener('resize', fit); return () => removeEventListener('resize', fit); }, [at]);
+    useEffect(() => { const k = (e) => { if (e.key === 'ArrowRight') to(at + 1); if (e.key === 'ArrowLeft') to(at - 1); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [at]);
+    const down = (e) => {
+      if (e.button || e.target.closest('button')) return;
+      const el = e.currentTarget; el.setPointerCapture(e.pointerId); const s = spring.current; s.stop(); const grab = e.clientX - s.value; const t = new Tracker(); t.add(e.clientX, 0); moved.current = false; const x0 = e.clientX; const min = -(pages.length - 1) * width();
+      const move = (ev) => { t.add(ev.clientX, 0); if (Math.abs(ev.clientX - x0) > 8) moved.current = true; let x = ev.clientX - grab; if (x > 0) x = rubberband(x, width()); else if (x < min) x = min + rubberband(x - min, width()); s.value = x; s.velocity = 0; s.onUpdate(x); };
+      const up = (ev) => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); const v = t.velocity()[0]; if (!moved.current) { to(at + (ev.clientX < innerWidth * 0.3 ? -1 : 1)); return; } const aim = Math.round(-(s.value + project(v, 0.99)) / width()); to(Math.max(at - 1, Math.min(at + 1, aim)), v); };
+      el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    };
+    return html`<div class="wrapped" onPointerDown=${down}><div class="w-dots" aria-hidden="true">${pages.map((p, i) => html`<i class=${i <= at ? 'on' : ''}></i>`)}</div><button type="button" class="w-close" aria-label="Fechar retrospectiva" onClick=${dismiss}><${Icon} name="x" size=${24} /></button>
+      <div class="w-track" ref=${track}>${pages.map((p, i) => html`<section class=${`w-page w-${i % 3}`} aria-hidden=${i !== at ? 'true' : 'false'}>${p}</section>`)}</div>
+      <div class="sr"><button type="button" onClick=${() => to(at - 1)}>Anterior</button><button type="button" onClick=${() => to(at + 1)}>Próxima</button></div></div>`;
+  }, { full: true, label: `Retrospectiva de ${year}` });
+}
+
+export default function Filmes({ tab }) {
+  const view = tab === 'quero' ? 'quero' : 'diario'; const list = all('watch'); const years = [...new Set([today().slice(0, 4), ...list.filter((w) => w.status === 'done' && w.date).map((w) => w.date.slice(0, 4))])].sort().reverse(); const [year, setYear] = useState(years[0]);
+  const seen = seenIn(year).sort((a, b) => (a.date < b.date ? 1 : -1)); const films = seen.filter((w) => w.type !== 'series').length; const watching = list.filter((w) => w.status === 'watching'); const want = list.filter((w) => w.status === 'want').sort((a, b) => b.at - a.at); const genres = tally(seen, 'genre'); const totalG = genres.reduce((s, [, n]) => s + n, 0); const [kind, setKind] = useState(''); const [more, setMore] = useState(false);
+  const shown = seen.filter((w) => !kind || (w.type || 'film') === kind);
+  return html`<${Page} title="Filmes e séries" actions=${html`${seen.length > 0 && html`<${Btn} kind="pink" icon="play" onClick=${() => openWrapped(year)}>Retrospectiva<//>`}<${Btn} kind="primary" icon="plus" onClick=${() => openWatch(view === 'quero' ? { status: 'want' } : {})}>Novo título<//>`}>
+    <${Tabs} label="Partes" value=${view} onChange=${(v) => go(v === 'diario' ? 'filmes' : 'filmes/quero')} options=${[['diario', 'Diário'], ['quero', 'Quero ver', want.length]]} />
+    ${view === 'quero' ? (want.length ? html`<div class="shelf">${want.map((w) => html`<div class="shelf-item" key=${w.id}><button type="button" class="press" onClick=${() => openWatch(w)}><${Cover} id=${w.cover} title=${w.title} cls="cover-l" /><strong>${w.title}</strong><small>${[w.type === 'series' ? 'Série' : 'Filme', w.genre].filter(Boolean).join(', ')}</small></button><${IconBtn} icon=${w.type === 'series' ? 'play' : 'check'} label=${w.type === 'series' ? `Começar ${w.title}` : `Já vi ${w.title}`} onClick=${() => (w.type === 'series' ? (set(w.id, { status: 'watching', season: w.season || 1, ep: 0 }), go('filmes')) : openWatch({ ...w, status: 'done', date: today() }))} /></div>`)}</div>` : html`<${Card}><${Empty} icon="clapperboard" title="Lista vazia" text="Escreva “assistir o filme Ainda Estou Aqui” ou “série The Pitt” na caixa de entrada." /><//>`) : html`
+    ${watching.length > 0 && html`<${Card} title="Onde parei" note=${plural(watching.length, 'em andamento', 'em andamento')}><div class="cols tight">${watching.map((w) => html`<div class="watching" key=${w.id}><button type="button" class="press" aria-label=${`Abrir ${w.title}`} onClick=${() => openWatch(w)}><${Cover} id=${w.cover} title=${w.title} /></button><div class="grow"><strong>${w.title}</strong><p class="muted small">${w.type === 'series' ? `${w.season ? `T${w.season}, ` : ''}parei no ep. ${w.ep || 0}${w.eps ? ` de ${w.eps}` : ''}` : 'vendo'}</p>${w.eps ? html`<${Bar} value=${w.ep || 0} max=${w.eps} color=${1} label=${`Visto de ${w.title}`} />` : null}<div class="toolbar tight">${w.type === 'series' ? html`<${Btn} small icon="plus" onClick=${() => next(w)}>1 episódio<//>` : html`<${Btn} small icon="check" onClick=${() => openWatch({ ...w, status: 'done', date: today() })}>Terminei<//>`}</div></div></div>`)}</div><//>`}
+    ${years.length > 1 && html`<div class="filters">${years.map((y) => html`<button type="button" class="filter" aria-pressed=${y === year ? 'true' : 'false'} onClick=${() => setYear(y)}>${y}</button>`)}</div>`}
+    ${seen.length ? html`<${Card} cls="stats"><div class="stat-line three">${[[seen.length, `${seen.length === 1 ? 'título' : 'títulos'} em ${year}`, ''], [films, films === 1 ? 'filme' : 'filmes', 'film'], [seen.length - films, seen.length - films === 1 ? 'série' : 'séries', 'series']].map(([n, l, k]) => html`<button type="button" class=${cx('stat press', kind === k && k && 'on')} aria-pressed=${kind === k ? 'true' : 'false'} onClick=${() => setKind(k === kind ? '' : k)}><b>${n}</b><span>${l}</span></button>`)}</div><//>
+      <div class="cols cols-side"><${Card} title="Últimos que eu vi"><div class="rows">${shown.slice(0, more ? 500 : 12).map((w) => html`<button type="button" class="row press" key=${w.id} onClick=${() => openWatch(w)}><${Cover} id=${w.cover} title=${w.title} cls="cover-s" /><span class="row-main"><strong>${w.title}</strong><small><span>${fmtDay(w.date)}</span>${w.where && html`<span>${w.where}</span>`}${w.who && html`<span>indicaria para ${w.who}</span>`}</small></span><${StarsView} value=${w.rating} /></button>`)}</div>${shown.length > 12 && !more && html`<button type="button" class="link small" onClick=${() => setMore(true)}>Ver todos (${shown.length})</button>`}<//>
+        <${Card} title="Meu ano por gênero">${genres.length ? html`<div class="genres">${genres.slice(0, 7).map(([g, n], i) => html`<div><p><span>${g}</span><b class="num">${Math.round((n / totalG) * 100)}%</b></p><${Bar} value=${n} max=${totalG} color=${i === 0 ? 0 : 1} label=${g} /></div>`)}</div>` : html`<p class="nothing">Preencha o gênero para ver o seu perfil do ano.</p>`}<//></div>`
+      : html`<${Card}><${Empty} icon="clapperboard" title=${`Nada visto em ${year} ainda`} text="Registre título, gênero, nota e para quem indicaria. No fim do ano vira a sua retrospectiva."><${Btn} icon="plus" onClick=${() => openWatch()}>Registrar o último<//><//><//>`}`}<//>`;
+}

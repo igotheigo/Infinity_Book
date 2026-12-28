@@ -1,0 +1,32 @@
+import { html, useState, Page, Card, Btn, IconBtn, Empty, Tabs, Bar, Cover, StarsView, plural } from '../lib/ui.js';
+import { all, add, set } from '../lib/store.js';
+import { openForm, removable } from '../lib/form.js';
+import { today, fmtDay } from '../lib/dates.js';
+import { EDIT } from '../lib/nav.js';
+import { toast } from '../lib/toast.js';
+
+const STATUS = [['want', 'Quero ler'], ['reading', 'Lendo'], ['done', 'Lido'], ['left', 'Larguei']];
+export const progressOf = (b) => (b.pages ? Math.min(1, (b.page || 0) / b.pages) : Math.min(1, (b.percent || 0) / 100));
+export const openBook = (b = {}) => openForm({
+  title: b.id ? 'Livro' : 'Novo livro', value: { status: 'want', ...b },
+  fields: [{ k: 'title', label: 'Título', required: true }, { k: 'author', label: 'Autor', list: () => [...new Set(all('book').map((x) => x.author).filter(Boolean))] }, { k: 'status', label: 'Situação', type: 'chips', required: true, options: STATUS },
+    { k: 'page', label: 'Página em que parou', type: 'number', step: 1, half: true, when: (v) => v.status === 'reading' || v.status === 'left', check: (x, v) => (v.pages && x > v.pages ? `O livro tem ${v.pages} páginas.` : null) }, { k: 'pages', label: 'Total de páginas', type: 'number', step: 1, half: true },
+    { k: 'percent', label: 'Ou quanto já leu', type: 'number', unit: '%', max: 100, half: true, when: (v) => v.status === 'reading' && !v.pages, check: (x) => (x > 100 ? 'Até 100.' : null) },
+    { k: 'end', label: 'Terminei em', type: 'date', when: (v) => v.status === 'done' }, { k: 'rating', label: 'Nota', type: 'stars', when: (v) => v.status === 'done' }, { k: 'who', label: 'Para quem eu indicaria', when: (v) => v.status === 'done' }, { k: 'note', label: 'Anotações', type: 'textarea' }, { k: 'cover', label: 'Capa', type: 'photo' }],
+  onSave: (v) => { const data = { ...v, ...(v.status === 'done' && !v.end ? { end: today() } : {}), ...(v.status === 'reading' && !b.start ? { start: today() } : {}) }; if (b.id) set(b.id, data); else add('book', data); }, onDelete: removable(b, 'Livro apagado'),
+});
+EDIT.book = openBook;
+const finishBook = (b) => { set(b.id, { status: 'done', end: today(), page: b.pages || null, percent: null }); toast(`${b.title}: terminado`, { action: 'Dar nota', onAction: () => openBook({ ...b, status: 'done', end: today() }) }); };
+const setPage = (b) => openForm({ title: b.title, value: { page: b.page, percent: b.percent }, fields: [b.pages ? { k: 'page', label: `Em que página parou, de ${b.pages}`, type: 'number', step: 1, check: (x) => (x > b.pages ? `O livro tem ${b.pages} páginas.` : null) } : { k: 'percent', label: 'Quanto já leu', type: 'number', unit: '%', max: 100, check: (x) => (x > 100 ? 'Até 100.' : null) }], onSave: (v) => { set(b.id, v); if (progressOf({ ...b, ...v }) >= 1) finishBook({ ...b, ...v }); } });
+
+export default function Livros() {
+  const [view, setView] = useState('estante'); const list = all('book'); const by = (s) => list.filter((b) => b.status === s); const done = by('done').sort((a, b) => (b.end || '').localeCompare(a.end || '')); const reading = by('reading'); const want = by('want').sort((a, b) => b.at - a.at); const left = by('left');
+  const year = today().slice(0, 4); const thisYear = done.filter((b) => b.end?.startsWith(year)); const pages = thisYear.reduce((s, b) => s + (b.pages || 0), 0);
+  const years = [...new Set(done.map((b) => b.end?.slice(0, 4) || 'Sem data'))];
+  return html`<${Page} title="Livros" sub=${list.length ? `${plural(thisYear.length, 'livro lido', 'livros lidos')} em ${year}${pages ? `, ${pages.toLocaleString('pt-BR')} páginas` : ''}` : null} actions=${html`<${Btn} kind="primary" icon="plus" onClick=${() => openBook()}>Novo livro<//>`}>
+    <${Tabs} label="Estante" value=${view} onChange=${setView} options=${[['estante', 'Lendo', reading.length], ['quero', 'Quero ler', want.length], ['lidos', 'Lidos', done.length]]} />
+    ${view === 'estante' ? html`<${Card}>${reading.length ? html`<div class="rows">${reading.map((b) => html`<div class="book-row" key=${b.id}><button type="button" class="press" aria-label=${`Abrir ${b.title}`} onClick=${() => openBook(b)}><${Cover} id=${b.cover} title=${b.title} /></button><div class="grow"><strong>${b.title}</strong>${b.author && html`<p class="muted small">${b.author}</p>`}<div class="bar-line"><${Bar} value=${progressOf(b)} color=${0} label=${`Lido de ${b.title}`} /><span class="num">${Math.round(progressOf(b) * 100)}%</span></div>
+        <div class="toolbar tight"><${Btn} small onClick=${() => setPage(b)}>${b.pages ? `Página ${b.page || 0}` : 'Onde parei'}<//><${Btn} small icon="check" onClick=${() => finishBook(b)}>Terminei<//></div></div></div>`)}</div>` : html`<${Empty} icon="book-open" title="Nenhum livro aberto" text="Escolha um da lista ou adicione o que está lendo."><${Btn} icon="plus" onClick=${() => openBook({ status: 'reading' })}>Estou lendo<//><//>`}<//>${left.length > 0 && html`<${Card} title="Larguei no meio"><div class="rows">${left.map((b) => html`<button type="button" class="row press" onClick=${() => openBook(b)}><span class="row-main"><strong>${b.title}</strong></span></button>`)}</div><//>`}`
+      : view === 'quero' ? (want.length ? html`<div class="shelf">${want.map((b) => html`<div class="shelf-item" key=${b.id}><button type="button" class="press" onClick=${() => openBook(b)}><${Cover} id=${b.cover} title=${b.title} cls="cover-l" /><strong>${b.title}</strong>${b.author && html`<small>${b.author}</small>`}</button><${IconBtn} icon="play" label=${`Começar ${b.title}`} onClick=${() => { set(b.id, { status: 'reading', start: today() }); toast(`Lendo ${b.title}`); setView('estante'); }} /></div>`)}</div>` : html`<${Card}><${Empty} icon="book-open" title="Lista vazia" text="Escreva “ler Dom Casmurro” na caixa de entrada." /><//>`)
+        : years.length ? years.map((y) => { const l = done.filter((b) => (b.end?.slice(0, 4) || 'Sem data') === y); return html`<${Card} key=${y} title=${y} count=${l.length}><div class="rows">${l.map((b) => html`<button type="button" class="row press" key=${b.id} onClick=${() => openBook(b)}><${Cover} id=${b.cover} title=${b.title} cls="cover-s" /><span class="row-main"><strong>${b.title}</strong><small>${b.author && html`<span>${b.author}</span>`}${b.end && html`<span>${fmtDay(b.end)}</span>`}${b.who && html`<span>indicaria para ${b.who}</span>`}</small></span><${StarsView} value=${b.rating} /></button>`)}</div><//>`; }) : html`<${Card}><${Empty} icon="book-open" title="Ainda nenhum livro terminado" /><//>`}<//>`;
+}
