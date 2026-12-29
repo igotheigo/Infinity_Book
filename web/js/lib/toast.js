@@ -12,4 +12,5 @@ export function toast(text, { action, onAction, tone = 'ok', ms = action ? 7000 
   setTimeout(() => dismiss(t.id), ms);
   return t.id;
 }
+export function clearToasts() { if (list.length) { list = []; emit(); } }
 export function dismiss(id) { if (list.some((t) => t.id === id)) { list = list.filter((t) => t.id !== id); emit(); } }

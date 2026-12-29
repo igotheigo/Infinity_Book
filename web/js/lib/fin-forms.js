@@ -11,8 +11,12 @@ import { toast } from './toast.js';
 const cat = (id, name, icon, hex) => ({ id, name, icon, hex });
 const OUT = [cat('mercado', 'Mercado', 'shopping-cart', '#2f8f6b'), cat('alimentacao', 'Alimentação', 'utensils', '#e07a3f'), cat('transporte', 'Transporte', 'bus', '#3b7dc4'), cat('lazer', 'Lazer', 'ticket', '#d94f8a'), cat('moradia', 'Moradia', 'house', '#7c5cbf'), cat('educacao', 'Educação', 'graduation-cap', '#b0871a'), cat('saude', 'Saúde', 'heart-pulse', '#1c9a9a'), cat('compras', 'Compras', 'shopping-bag', '#a3475f'), cat('assinaturas', 'Assinaturas', 'repeat', '#5a67d8'), cat('beleza', 'Beleza', 'sparkles', '#c066b2'), cat('outros', 'Outros', 'shapes', '#94877a')];
 const IN = [cat('salario', 'Salário', 'wallet', '#1f7a4d'), cat('bolsa', 'Bolsa', 'award', '#2f8f9a'), cat('freela', 'Freela', 'laptop', '#6b8e23'), cat('mesada', 'Mesada', 'gift', '#c0762b'), cat('reembolso', 'Reembolso', 'undo-2', '#5a67d8'), cat('entrada', 'Outra entrada', 'circle-dollar-sign', '#6f7f6a')];
-export const catsOf = (type) => (type === 'in' ? IN : OUT);
-export const catOf = (type, id) => catsOf(type).find((c) => c.id === id) || catsOf(type).at(-1);
+// Categorias padrão, ou as da pessoa. "Outros" e "Outra entrada" sempre existem: recebem o que ficou sem categoria.
+export const LAST = { out: 'outros', in: 'entrada' };
+const side = (type) => (type === 'in' ? 'in' : 'out');
+export const catsOf = (type) => prefs().finCategories?.[side(type)] || (type === 'in' ? IN : OUT);
+export const catOf = (type, id) => { const l = catsOf(type); return l.find((c) => c.id === id) || l.find((c) => c.id === LAST[side(type)]) || l.at(-1); };
+export const saveCats = (type, list) => setPrefs({ finCategories: { ...prefs().finCategories, [side(type)]: list } });
 export const PAY = { pix: 'Pix', debito: 'Débito', credito: 'Crédito', dinheiro: 'Dinheiro', boleto: 'Boleto' };
 const low = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 

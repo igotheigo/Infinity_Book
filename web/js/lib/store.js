@@ -1,6 +1,6 @@
 // Os dados da pessoa ficam na memória do navegador; cada mudança aparece na hora
 // e segue para o servidor em segundo plano. Sem conexão, a fila fica guardada no aparelho.
-import { toast } from './toast.js';
+import { toast, clearToasts } from './toast.js';
 
 export async function call(method, url, body) {
   let res;
@@ -34,17 +34,24 @@ export const subscribe = (fn) => { listeners.add(fn); return () => listeners.del
 const queueKey = () => `infinity-fila-${owner}`;
 const saveQueue = () => { try { if (queue.length) localStorage.setItem(queueKey(), JSON.stringify(queue)); else localStorage.removeItem(queueKey()); } catch { /* segue só na memória */ } };
 
-function applyLocal(op) {
-  const current = items.get(op.id);
-  if (op.op === 'put') items.set(op.id, { id: op.id, kind: op.kind, data: { ...op.data } });
+function applyLocal(op, into = items, bin = trash) {
+  const current = into.get(op.id);
+  if (op.op === 'put') into.set(op.id, { id: op.id, kind: op.kind, data: { ...op.data } });
   else if (op.op === 'patch' && current) {
     const data = { ...current.data };
     for (const [k, v] of Object.entries(op.data)) if (v === null) delete data[k]; else data[k] = v;
-    items.set(op.id, { ...current, data });
-  } else if (op.op === 'del' && current) { trash.set(op.id, current); items.delete(op.id); }
-  else if (op.op === 'restore' && trash.has(op.id)) items.set(op.id, trash.get(op.id));
+    into.set(op.id, { ...current, data });
+  } else if (op.op === 'del' && current) { bin.set(op.id, current); into.delete(op.id); }
+  else if (op.op === 'restore' && bin.has(op.id)) into.set(op.id, bin.get(op.id));
 }
 const trash = new Map();
+
+// Exemplo: valores inventados em uma memória à parte. Enquanto ele está aberto, nada vai para a fila nem para o servidor.
+let demo = null;
+const live = () => (demo ? demo.items : items);
+export const isDemo = () => Boolean(demo);
+export function startDemo(list) { clearToasts(); demo = { items: new Map(list.map((i) => [i.id, i])), trash: new Map() }; emit(); }
+export function stopDemo() { if (!demo) return; clearToasts(); demo = null; emit(); }
 
 function merge(list) {
   const waiting = new Set(queue.map((o) => o.id));
@@ -56,7 +63,7 @@ function merge(list) {
 }
 
 export async function openBook(userId, signedOut) {
-  owner = userId; onSignedOut = signedOut; items.clear(); trash.clear(); rev = 0; queue = []; sending = 0;
+  demo = null; owner = userId; onSignedOut = signedOut; items.clear(); trash.clear(); rev = 0; queue = []; sending = 0;
   try { queue = JSON.parse(localStorage.getItem(queueKey()) || '[]'); } catch { queue = []; }
   const state = await call('GET', '/api/state');
   rev = state.rev;
@@ -67,7 +74,7 @@ export async function openBook(userId, signedOut) {
   emit();
   if (queue.length) flush();
 }
-export function closeBook() { items.clear(); trash.clear(); owner = ''; queue = []; clearTimeout(timer); emit(); }
+export function closeBook() { demo = null; items.clear(); trash.clear(); owner = ''; queue = []; clearTimeout(timer); emit(); }
 
 export async function pull() {
   if (!owner || queue.length || sending) return;
@@ -87,6 +94,7 @@ function setStatus(value) { if (status.value !== value) { status.value = value; 
 
 export function commit(ops) {
   if (!ops.length) return;
+  if (demo) { for (const op of ops) applyLocal(op, demo.items, demo.trash); emit(); return; }
   for (const op of ops) { applyLocal(op); queue.push(op); }
   saveQueue();
   if (status.value === 'ok') status.value = 'saving';
@@ -137,12 +145,12 @@ addEventListener('beforeunload', (e) => { if (queue.length && status.value !== '
 
 // ---- Leitura ----
 export function all(kind) {
-  if (!byKind.has(kind)) byKind.set(kind, [...items.values()].filter((i) => i.kind === kind).map((i) => ({ id: i.id, ...i.data })));
+  if (!byKind.has(kind)) byKind.set(kind, [...live().values()].filter((i) => i.kind === kind).map((i) => ({ id: i.id, ...i.data })));
   return byKind.get(kind);
 }
-export const get = (id) => { const i = items.get(id); return i ? { id: i.id, ...i.data } : null; };
-export const kindOf = (id) => items.get(id)?.kind;
-export const everything = () => [...items.values()];
+export const get = (id) => { const i = live().get(id); return i ? { id: i.id, ...i.data } : null; };
+export const kindOf = (id) => live().get(id)?.kind;
+export const everything = () => [...live().values()];
 
 // ---- Escrita ----
 const clean = (data) => Object.fromEntries(Object.entries(data).filter(([k, v]) => k !== 'id' && v !== undefined && v !== null && v !== ''));
@@ -154,21 +162,21 @@ export function set(id, patch) {
   const data = Object.fromEntries(Object.entries(patch).filter(([k]) => k !== 'id').map(([k, v]) => [k, v === undefined || v === '' ? null : v]));
   commit([{ op: 'patch', id, data }]);
 }
-export const save = (kind, value) => (value.id && items.has(value.id) ? (set(value.id, value), value.id) : add(kind, value, value.id));
+export const save = (kind, value) => (value.id && live().has(value.id) ? (set(value.id, value), value.id) : add(kind, value, value.id));
 export const del = (id) => commit([{ op: 'del', id }]);
 export function remove(ids, label = 'Apagado') {
-  const list = [].concat(ids).filter((id) => items.has(id));
+  const list = [].concat(ids).filter((id) => live().has(id));
   if (!list.length) return;
   commit(list.map((id) => ({ op: 'del', id })));
   toast(label, { action: 'Desfazer', onAction: () => commit(list.map((id) => ({ op: 'restore', id }))) });
 }
 // Marca que liga e desliga com identificador fixo (hábito do dia, conta paga no mês…).
-export const toggle = (kind, id, data) => (items.has(id) ? del(id) : add(kind, data, id));
+export const toggle = (kind, id, data) => (live().has(id) ? del(id) : add(kind, data, id));
 
 // ---- Preferências ----
 const PREFS = 'prefs';
 export const prefs = () => get(PREFS) || {};
-export const setPrefs = (patch) => (items.has(PREFS) ? set(PREFS, patch) : add('prefs', patch, PREFS));
+export const setPrefs = (patch) => (live().has(PREFS) ? set(PREFS, patch) : add('prefs', patch, PREFS));
 
 export async function uploadPhoto(file, max = 1400) {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => { throw new Error('Não consegui abrir essa foto.'); });

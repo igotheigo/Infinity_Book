@@ -1,0 +1,23 @@
+// Exemplo com valores inventados: 15 meses de uma pessoa que não existe. Sempre igual para o mesmo dia.
+import { addMonths, monthOf, dayInMonth, addDays } from './dates.js';
+
+export function demoItems(now, prefs = {}) {
+  let seed = 41; const rnd = (n) => (seed = (seed * 16807) % 2147483647) % n; const list = []; let n = 0; const cur = monthOf(now);
+  const put = (kind, data, id) => { if (data.date && data.date > now) return null; const i = id || `demo-${n++}`; list.push({ id: i, kind, data: { at: n, ...data } }); return i; };
+  const bill = (id, desc, value, day, cat, more = {}) => put('bill', { desc, value, day, cat, from: addMonths(cur, -14), ...more }, id); const mate = { share: 'half', split: true, who: 'Alex' };
+  bill('demo-aluguel', 'Aluguel', 110000, 10, 'moradia', mate); bill('demo-internet', 'Internet', 10000, 5, 'moradia', mate); bill('demo-energia', 'Energia', 14000, 28, 'moradia', { ...mate, varies: true }); bill('demo-academia', 'Academia', 8990, 8, 'saude'); bill('demo-streaming', 'Streaming', 3490, 30, 'assinaturas');
+  put('income', { desc: 'Salário', value: 280000, day: 5, cat: 'salario', from: addMonths(cur, -14) }, 'demo-salario'); put('income', { desc: 'Bolsa', value: 70000, day: 20, cat: 'bolsa', from: addMonths(cur, -14) }, 'demo-bolsa');
+  const days = [['Mercado', 'mercado', 14000, 9000], ['Feira', 'mercado', 4500, 3000], ['Almoço', 'alimentacao', 2400, 1800], ['Pizza', 'alimentacao', 5500, 2500], ['Uber', 'transporte', 1500, 1700], ['Ônibus', 'transporte', 900, 600], ['Cinema', 'lazer', 3200, 2400], ['Farmácia', 'saude', 3500, 4000], ['Livro', 'educacao', 3900, 3000], ['Roupa', 'compras', 7900, 8000], ['Unhas', 'beleza', 4500, 1500]];
+  for (let k = -14; k <= 0; k++) {
+    const ym = addMonths(cur, k); const at = (d) => dayInMonth(ym, d);
+    for (const [id, v, d] of [['demo-aluguel', 110000, 10], ['demo-internet', 10000, 5], ['demo-energia', 11000 + rnd(7000), 27], ['demo-academia', 8990, 8], ['demo-streaming', 3490, 28]]) if (k < 0 || !['demo-streaming', 'demo-energia'].includes(id)) put('billpaid', { bill: id, month: ym, value: v, date: at(d) }, `bp-${id}-${ym}`);
+    put('incomein', { income: 'demo-salario', month: ym, value: 280000, date: at(5) }, `ii-demo-salario-${ym}`); put('incomein', { income: 'demo-bolsa', month: ym, value: 70000, date: at(20) }, `ii-demo-bolsa-${ym}`);
+    for (let i = 0; i < 13; i++) { const [desc, cat, base, more] = days[rnd(days.length)]; const credit = rnd(3) === 0; const share = ['me', 'me', 'me', 'half', 'other'][rnd(5)]; put('tx', { type: 'out', desc, cat, value: base + rnd(more), date: at(1 + rnd(28)), n: 1, pay: credit ? 'credito' : 'pix', ...(credit ? { card: rnd(2) ? 'Cartão azul' : 'Cartão rosa' } : {}), share, ...(share === 'me' ? {} : { who: 'Alex' }) }); }
+    if (k % 5 === 0) put('tx', { type: 'in', desc: 'Trabalho extra', cat: 'freela', value: 25000 + rnd(20000), date: at(15), n: 1 });
+  }
+  put('tx', { type: 'out', desc: 'Tablet', cat: 'compras', value: 180000, n: 10, date: dayInMonth(addMonths(cur, -3), 12), pay: 'credito', card: 'Cartão azul', ...mate }); put('tx', { type: 'out', desc: 'Fone de ouvido', cat: 'compras', value: 29900, n: 3, date: dayInMonth(addMonths(cur, -1), 9), pay: 'credito', card: 'Cartão rosa', share: 'me' });
+  const trip = put('saving', { name: 'Viagem de férias', target: 350000, date: addDays(now, 190), start: 40000 }); const safe = put('saving', { name: 'Reserva de emergência', target: 600000 }); for (let k = -5; k <= 0; k++) { put('savingmove', { saving: trip, value: 20000 + rnd(6000), date: dayInMonth(addMonths(cur, k), 6) }); put('savingmove', { saving: safe, value: 15000, date: dayInMonth(addMonths(cur, k), 7) }); }
+  const inv = put('invest', { name: 'Tesouro', type: 'fixa', start: 100000, worth: 104000, since: dayInMonth(addMonths(cur, -8), 3) }); let w = 104000; for (let k = -7; k <= 0; k++) { const d = (x) => dayInMonth(addMonths(cur, k), x); put('investmove', { invest: inv, type: 'in', value: 10000, date: d(6) }); w = Math.round((w + 10000) * 1.009); put('investmove', { invest: inv, type: 'value', value: w, date: d(24) }); }
+  const debt = put('debt', { name: 'Empréstimo', target: 240000, start: 80000, date: addDays(now, 260) }); for (let k = -4; k <= 0; k++) put('debtpay', { debt, value: 20000, date: dayInMonth(addMonths(cur, k), 11) });
+  put('prefs', { theme: prefs.theme, icons: prefs.icons, hidden: prefs.hidden, finTheme: prefs.finTheme, finName: prefs.finName, splitWho: 'Alex', budgetLog: Object.fromEntries([['mercado', 45000], ['alimentacao', 20000], ['transporte', 12000], ['lazer', 15000], ['compras', 35000]].map(([c, v]) => [c, [{ from: '0000-00', v }]])) }, 'prefs'); return list;
+}

@@ -1,0 +1,53 @@
+// Ajustes das finanças: nome, frases, cores, categorias, planilha, backup e exemplo.
+import { html, useRef, useState, Card, Btn, IconBtn, SheetHead, openSheet, Switch, plural, cx } from '../lib/ui.js';
+import { all, get, prefs, setPrefs, everything, kindOf, commit, isDemo } from '../lib/store.js';
+import { openForm } from '../lib/form.js';
+import { today, monthOf, addMonths } from '../lib/dates.js';
+import * as F from '../lib/fin.js';
+import * as D from '../lib/fin-data.js';
+import { catsOf, catOf, saveCats, LAST, PAY, mate, mateName, openMate, lastMonth } from '../lib/fin-forms.js';
+import { Pic } from '../lib/fin-ui.js';
+import { toast } from '../lib/toast.js';
+
+const THEMES = [['cereja', 'Cereja e creme'], ['rosa', 'Rosa e roxo'], ['oliva', 'Verde-oliva'], ['azul', 'Azul']];
+const HEX = [['#2f8f6b', 'Verde'], ['#6b8e23', 'Oliva'], ['#b0871a', 'Mostarda'], ['#e07a3f', 'Laranja'], ['#b3303a', 'Vermelho'], ['#a3475f', 'Vinho'], ['#d94f8a', 'Rosa'], ['#c066b2', 'Lilás'], ['#7c5cbf', 'Roxo'], ['#5a67d8', 'Anil'], ['#3b7dc4', 'Azul'], ['#1c9a9a', 'Turquesa'], ['#56657a', 'Chumbo'], ['#94877a', 'Areia']];
+const ICONS = [['shopping-cart', 'Carrinho'], ['utensils', 'Talheres'], ['bus', 'Ônibus'], ['car', 'Carro'], ['plane', 'Avião'], ['ticket', 'Ingresso'], ['house', 'Casa'], ['graduation-cap', 'Capelo'], ['book-open', 'Livro'], ['heart-pulse', 'Saúde'], ['dumbbell', 'Treino'], ['shopping-bag', 'Sacola'], ['repeat', 'Assinatura'], ['sparkles', 'Brilho'], ['gift', 'Presente'], ['heart', 'Coração'], ['droplet', 'Gota'], ['phone', 'Telefone'], ['tv', 'Tela'], ['palette', 'Paleta'], ['scissors', 'Tesoura'], ['cake', 'Bolo'], ['wallet', 'Carteira'], ['laptop', 'Computador'], ['award', 'Medalha'], ['shapes', 'Formas']];
+export const finName = (user) => prefs().finName || user.name.split(' ')[0];
+
+const stats = (type, id) => all('tx').filter((t) => (t.type === 'in' ? 'in' : 'out') === type && t.cat === id).length + all(type === 'in' ? 'income' : 'bill').filter((b) => b.cat === id).length;
+function openCat(type, c = {}) {
+  const list = catsOf(type); const fixed = c.id === LAST[type]; const used = c.id ? stats(type, c.id) : 0; const back = (text) => toast(text, { action: 'Desfazer', onAction: () => saveCats(type, list) }); const rest = catOf(type, LAST[type]).name;
+  openForm({ title: c.id ? 'Categoria' : 'Nova categoria', value: { hex: '#5a67d8', icon: 'shapes', ...c },
+    fields: [{ k: 'name', label: 'Nome', required: true, max: 24, check: (x) => (list.some((o) => o.id !== c.id && o.name.toLowerCase() === x.trim().toLowerCase()) ? 'Já existe uma com esse nome.' : null) }, { k: 'hex', label: 'Cor', type: 'swatch', options: HEX.map(([k, label]) => ({ k, label, hex: k })) }, { k: 'icon', label: 'Ícone', type: 'swatch', options: ICONS.map(([k, label]) => ({ k, label, icon: k })) }],
+    extra: () => (fixed ? html`<p class="hint">Esta recebe o que fica sem categoria, por isso não dá para excluir.</p>` : used ? html`<p class="hint">Se excluir, ${plural(used, 'registro passa', 'registros passam')} para ${rest}.</p>` : null),
+    onSave: (v) => { const next = { id: c.id || `c${Date.now().toString(36)}`, name: v.name.trim(), hex: v.hex, icon: v.icon }; saveCats(type, c.id ? list.map((o) => (o.id === c.id ? next : o)) : [...list.filter((o) => o.id !== LAST[type]), next, ...list.filter((o) => o.id === LAST[type])]); back(c.id ? 'Categoria salva' : `Categoria ${next.name} criada`); },
+    onDelete: c.id && !fixed ? () => { saveCats(type, list.filter((o) => o.id !== c.id)); back(`Categoria ${c.name} excluída`); } : undefined });
+}
+
+function save(name, text, type) { const url = URL.createObjectURL(new Blob([text], { type })); const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000); }
+// Todas as linhas da planilha: lançamentos, parcelas, contas, metas, investimentos e dívidas.
+function sheet(year) {
+  const db = { tx: all('tx'), bill: all('bill'), income: all('income'), get };
+  const names = (kind) => Object.fromEntries(all(kind).map((x) => [x.id, x.name])); const dates = [...all('tx').flatMap((t) => [monthOf(t.date), t.n > 1 ? lastMonth(t) : monthOf(t.date)]), ...all('billpaid').map((x) => x.month), ...all('incomein').map((x) => x.month)].sort(); const rows = [];
+  if (dates.length) for (let m = dates[0]; m <= dates.at(-1); m = addMonths(m, 1)) for (const x of F.entries(db, m)) rows.push({ date: x.date, type: x.type === 'in' ? 'Receita' : x.kind === 'bill' ? 'Conta fixa' : 'Despesa', desc: x.desc, cat: catOf(x.type, x.cat).name, total: x.total, me: x.me, other: x.other, who: x.type === 'in' ? '' : x.share === 'half' ? `Dividido com ${mateName(x)}` : x.share === 'other' ? `Pago por ${mateName(x)}` : 'Só meu', pay: x.kind === 'tx' && x.type === 'out' ? PAY[x.pay] || 'Pix' : '', card: x.card, part: x.n > 1 ? `${x.k} de ${x.n}` : '' });
+  const more = (kind, key, of, label) => { const n = names(of); for (const m of all(kind)) if (m.type !== 'value') { const v = m.type === 'out' ? -m.value : m.value; rows.push({ date: m.date, type: label, desc: n[m[key]] || label, cat: '', total: v, me: v, other: 0 }); } }; more('savingmove', 'saving', 'saving', 'Meta'); more('investmove', 'invest', 'invest', 'Investimento'); more('debtpay', 'debt', 'debt', 'Dívida');
+  return rows.filter((r) => !year || r.date.startsWith(`${year}-`)).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+}
+const mine = () => everything().filter((i) => i.kind in D.KINDS);
+async function pick(file) {
+  if (file.size > 40e6) throw new Error('Este arquivo é grande demais para ser um backup das finanças.'); const f = D.unpack(await file.text()); const old = mine().map(({ id, kind, data }) => ({ id, kind, data: { ...data } })); const p = prefs(); const before = D.swapPrefs(p);
+  const put = (from, items, pr) => { commit(D.swap(from, items, kindOf)); setPrefs(pr); };
+  openSheet(({ close, dismiss, drag }) => html`<${SheetHead} title="Restaurar backup" drag=${drag} right=${html`<${IconBtn} icon="x" label="Fechar" onClick=${dismiss} />`} /><div class="fn-confirm"><p><b>No arquivo${f.when && ` de ${f.when.split('-').reverse().join('/')}`}:</b> ${D.count(f.items)}.</p><p><b>No painel agora:</b> ${D.count(old)}.</p><p class="muted">As finanças do painel vão ficar iguais às do arquivo. O resto do livro não muda.</p><div class="fn-do"><${Btn} kind="primary" onClick=${() => { close(); put(old, f.items, D.swapPrefs(f.prefs)); toast('Backup restaurado', { action: 'Desfazer', ms: 20000, onAction: () => put(mine(), old, before) }); }}>Restaurar<//><${Btn} onClick=${dismiss}>Cancelar<//></div></div>`, { title: 'Restaurar backup' });
+}
+
+export default function Ajustes({ user, demo, year }) {
+  const p = prefs(); const file = useRef(); const [type, setType] = useState('out'); const list = p.phrases || []; const theme = p.finTheme || 'cereja'; const stamp = today();
+  const phrases = () => openForm({ title: 'Minhas frases', value: { phrases: list }, fields: [{ k: 'phrases', label: 'Uma por linha', type: 'lines', rows: 8, max: 160 }], onSave: (v) => { const l = [].concat(v.phrases || []).map((x) => x.trim().slice(0, 160)).filter(Boolean).slice(0, 200); setPrefs({ phrases: l.length ? l : null, ...(l.length ? {} : { phrasesOnly: null }) }); } });
+  return html`<div class="cols"><div class="stack">
+    <${Card} title="Nomes"><div class="fn-set"><p><span>Como te chamo aqui</span><b>${finName(user)}</b></p><${Btn} small onClick=${() => openForm({ title: 'Como te chamo', value: { name: finName(user) }, fields: [{ k: 'name', label: 'Nome', max: 40, hint: 'Vazio volta para o nome da sua conta.' }], onSave: (v) => { setPrefs({ finName: v.name?.trim() || null }); } })}>Mudar<//></div><div class="fn-set"><p><span>Com quem divido</span><b>${mate() || 'ninguém ainda'}</b></p><${Btn} small onClick=${openMate}>Mudar<//></div><//>
+    <${Card} title="Cores" hint="Só nas finanças, sempre em modo claro."><div class="fn-themes" role="radiogroup" aria-label="Cores">${THEMES.map(([k, l]) => html`<button type="button" role="radio" key=${k} class=${cx('press', `t-${k}`)} aria-checked=${theme === k ? 'true' : 'false'} onClick=${() => setPrefs({ finTheme: k })}><i></i><span>${l}</span></button>`)}</div><//>
+    <${Card} title="Frases do início" hint="Uma por dia, ou outra quando você toca nela."><div class="fn-set"><p><span>Minhas frases</span><b>${list.length ? plural(list.length, 'frase', 'frases') : 'nenhuma ainda'}</b></p><${Btn} small onClick=${phrases}>${list.length ? 'Editar' : 'Escrever'}<//></div>${list.length > 0 && html`<div class="fn-set"><p><b>Usar só as minhas</b></p><${Switch} on=${Boolean(p.phrasesOnly)} label="Usar só as minhas frases" onChange=${(v) => setPrefs({ phrasesOnly: v || null })} /></div>`}<//>
+    <${Card} title="Planilha" hint="Arquivo .csv para abrir no Excel ou no Google Planilhas."><div class="fn-do"><${Btn} icon="download" onClick=${() => save(`financas-${year}.csv`, D.csv(sheet(year)), 'text/csv;charset=utf-8')}>Baixar ${year}<//><${Btn} icon="download" onClick=${() => save('financas-tudo.csv', D.csv(sheet()), 'text/csv;charset=utf-8')}>Baixar tudo<//></div><//>
+    ${!demo && html`<${Card} title="Backup" hint="Guarda tudo das finanças em um arquivo seu. Restaurar troca o que está aqui pelo que está no arquivo."><p class="muted small">Agora: ${D.count(mine())}.</p><div class="fn-do"><${Btn} icon="download" onClick=${() => save(`financas-backup-${stamp}.json`, JSON.stringify(D.pack(everything(), p, stamp)), 'application/json')}>Fazer backup<//><${Btn} icon="upload" onClick=${() => file.current.click()}>Restaurar<//></div><input ref=${file} type="file" accept=".json,application/json" hidden aria-label="Arquivo de backup" onChange=${async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f || isDemo()) return; try { await pick(f); } catch (error) { toast(error.message, { tone: 'error' }); } }} /><//>`}
+    </div><div class="stack"><${Card} title="Categorias" action=${html`<${IconBtn} icon="plus" label="Nova categoria" onClick=${() => openCat(type)} />`}><div class="fn-seg" role="radiogroup" aria-label="Tipo de categoria">${[['out', 'Despesas'], ['in', 'Receitas']].map(([k, l]) => html`<button type="button" role="radio" key=${k} aria-checked=${type === k ? 'true' : 'false'} onClick=${() => setType(k)}>${l}</button>`)}</div>${catsOf(type).map((c) => html`<button type="button" class="fn-row press" key=${c.id} onClick=${() => openCat(type, c)}><${Pic} c=${c} /><span class="grow"><strong>${c.name}</strong><small>${stats(type, c.id) ? plural(stats(type, c.id), 'registro', 'registros') : 'sem registros'}</small></span></button>`)}<//></div></div>`;
+}

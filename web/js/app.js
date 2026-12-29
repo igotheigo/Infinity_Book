@@ -75,6 +75,7 @@ function Shell({ user, setUser, signOut }) {
   const area = VIEWS[r.area] ? r.area : 'inicio'; const label = AREAS.find((a) => a.id === area).label;
   useEffect(() => { document.title = area === 'inicio' ? 'Infinity Book' : `${label} | Infinity Book`; if (first.current) { first.current = false; return; } scrollTo(0, 0); if (!sheetOpen()) main.current?.focus({ preventScroll: true }); }, [area]);
   useLayoutEffect(() => { document.documentElement.dataset.area = area; return () => { delete document.documentElement.dataset.area; }; }, [area]);
+  const tone = prefs().finTheme || 'cereja'; useLayoutEffect(() => { document.documentElement.dataset.fin = tone; }, [tone]);
   const theme = prefs().theme; useEffect(() => { if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme; else delete document.documentElement.dataset.theme; try { localStorage.setItem('infinity-tema', theme || ''); } catch { /* tudo bem */ } }, [theme]);
   useEffect(() => {
     const keys = (e) => { if (sheetOpen()) return; const typing = e.target.closest?.('input,textarea,select'); if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !typing)) { e.preventDefault(); openSearch(); } else if (e.key === 'n' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); openCapture(); } };

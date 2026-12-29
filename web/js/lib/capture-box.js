@@ -1,7 +1,7 @@
 import { html, useState, useRef, useStore, Btn, Icon, IconBtn, openSheet, SheetHead, go } from './ui.js';
 import { read, capture, move, discard, fly, destInfo, cats, allDests } from './capture.js';
 import { details } from './inbox.js';
-import { get } from './store.js';
+import { get, stopDemo } from './store.js';
 
 export function pickDest(title, current, onPick) {
   openSheet(({ close, dismiss, drag }) => html`<${SheetHead} title="Guardar em" drag=${drag} right=${html`<${IconBtn} icon="x" label="Fechar" onClick=${dismiss} />`} />
@@ -46,6 +46,7 @@ export function CaptureBox({ autofocus, onSaved }) {
   </form>`;
 }
 export function openCapture() {
+  stopDemo(); // o que se guarda aqui é sempre de verdade, nunca do exemplo
   openSheet(({ dismiss, drag }) => html`<${SheetHead} title="Guardar algo" drag=${drag} right=${html`<${IconBtn} icon="x" label="Fechar" onClick=${dismiss} />`} /><div class="sheet-body"><${CaptureBox} autofocus /></div>`, { title: 'Guardar algo' });
   // No celular o teclado só abre se o foco acontecer dentro do toque.
   requestAnimationFrame(() => document.querySelector('.sheet .capture input')?.focus());
