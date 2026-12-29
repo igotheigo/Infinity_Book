@@ -31,7 +31,7 @@ export const FOUND = {
   task: ['title', 'tarefas', 'square-check-big'], event: ['title', 'calendario', 'calendar'], birthday: ['name', 'calendario/aniversarios', 'cake'],
   subject: ['title', 'enem', 'graduation-cap'], topic: ['title', 'diversao', 'lightbulb'], lang: ['name', 'idiomas', 'languages'], word: ['front', 'idiomas', 'languages'],
   doubt: ['title', 'duvidas', 'circle-question-mark'], habit: ['name', 'habitos', 'flame'], chore: ['title', 'casa/rotina', 'brush-cleaning'], shop: ['title', 'casa/compras', 'shopping-cart'],
-  tx: ['desc', 'financas', 'wallet'], bill: ['desc', 'financas', 'receipt'], saving: ['name', 'financas', 'piggy-bank'], book: ['title', 'livros', 'book-open'], watch: ['title', 'filmes', 'clapperboard'],
+  tx: ['desc', 'financas/extrato', 'wallet'], bill: ['desc', 'financas/contas', 'receipt'], income: ['desc', 'financas/contas', 'circle-dollar-sign'], saving: ['name', 'financas/planejar', 'piggy-bank'], book: ['title', 'livros', 'book-open'], watch: ['title', 'filmes', 'clapperboard'],
   recipe: ['title', 'treino/receitas', 'utensils'], trip: ['title', 'viagens', 'plane'], outing: ['title', 'viagens/roles', 'map-pin'], wish: ['title', 'wishlist', 'gift'],
   care: ['title', 'cuidado', 'hand-heart'], product: ['name', 'skincare/produtos', 'droplet'], dream: ['title', 'dia/sonhos', 'image'], hobby: ['title', 'nerd/hobbies', 'palette'], discovery: ['title', 'nerd/descobertas', 'telescope'],
   first: ['title', 'primeiras/ideias', 'sparkles'], goal: ['title', 'metas', 'target'], cnhstep: ['title', 'cnh', 'car'],

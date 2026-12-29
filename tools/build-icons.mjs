@@ -2,7 +2,7 @@
 // Uso: npm i --no-save lucide-static && node tools/build-icons.mjs node_modules/lucide-static/icons
 import fs from 'node:fs';
 const dir = process.argv[2];
-const NAMES = `house credit-card graduation-cap sparkles languages circle-question-mark square-check-big calendar repeat flame wallet dumbbell utensils car
+const NAMES = `house bus ticket heart-pulse shopping-bag shapes award laptop circle-dollar-sign eye eye-off triangle-alert calendar-days credit-card graduation-cap sparkles languages circle-question-mark square-check-big calendar repeat flame wallet dumbbell utensils car
 book-open clapperboard plane map-pin gift target settings plus search x chevron-left chevron-right chevron-down ellipsis trash-2 pencil check flag
 grip-vertical undo-2 camera link shuffle star clock play sun moon monitor log-out users download upload lock inbox infinity cake brush-cleaning
 shopping-cart piggy-bank arrow-down-left arrow-up-right trophy external-link minus footprints message-circle user cloud-off cloud-check layout-grid

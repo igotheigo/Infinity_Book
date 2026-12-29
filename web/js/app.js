@@ -1,4 +1,4 @@
-import { html, render, useState, useEffect, useRef, useStore, Icon, IconBtn, Btn, SheetHost, ToastHost, SheetHead, openSheet, route, go, cx, Empty, sheetOpen, AreaIcon, tint } from './lib/ui.js';
+import { html, render, useState, useEffect, useLayoutEffect, useRef, useStore, Icon, IconBtn, Btn, SheetHost, ToastHost, SheetHead, openSheet, route, go, cx, Empty, sheetOpen, AreaIcon, tint } from './lib/ui.js';
 import { call, openBook, closeBook, status, all, prefs, everything, get } from './lib/store.js';
 import { AREAS, EDIT, FOUND } from './lib/nav.js';
 import { openCapture } from './lib/capture-box.js';
@@ -12,7 +12,7 @@ import Tarefas from './areas/tarefas.js';
 import Calendario from './areas/calendario.js';
 import Habitos from './areas/habitos.js';
 import Casa from './areas/casa.js';
-import Financas from './areas/financas.js';
+import Financas, { openTx } from './areas/financas.js';
 import Enem from './areas/enem.js';
 import Diversao from './areas/diversao.js';
 import Idiomas from './areas/idiomas.js';
@@ -74,6 +74,7 @@ function Shell({ user, setUser, signOut }) {
   useEffect(() => { const fn = () => setR(route()); addEventListener('hashchange', fn); return () => removeEventListener('hashchange', fn); }, []);
   const area = VIEWS[r.area] ? r.area : 'inicio'; const label = AREAS.find((a) => a.id === area).label;
   useEffect(() => { document.title = area === 'inicio' ? 'Infinity Book' : `${label} | Infinity Book`; if (first.current) { first.current = false; return; } scrollTo(0, 0); if (!sheetOpen()) main.current?.focus({ preventScroll: true }); }, [area]);
+  useLayoutEffect(() => { document.documentElement.dataset.area = area; return () => { delete document.documentElement.dataset.area; }; }, [area]);
   const theme = prefs().theme; useEffect(() => { if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme; else delete document.documentElement.dataset.theme; try { localStorage.setItem('infinity-tema', theme || ''); } catch { /* tudo bem */ } }, [theme]);
   useEffect(() => {
     const keys = (e) => { if (sheetOpen()) return; const typing = e.target.closest?.('input,textarea,select'); if ((e.key === 'k' && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !typing)) { e.preventDefault(); openSearch(); } else if (e.key === 'n' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); openCapture(); } };
@@ -84,7 +85,7 @@ function Shell({ user, setUser, signOut }) {
     <aside class="side"><div class="brand"><${Logo} /><div><strong>Infinity Book</strong><span>Livro de ${user.name.split(' ')[0]}</span></div></div><${Nav} area=${area} /></aside>
     <div class="content"><div class="top"><button type="button" class="search-btn press" onClick=${openSearch}><${Icon} name="search" size=${18} /><span>Buscar em tudo</span><kbd class="only-wide">Ctrl K</kbd></button><${Sync} /><span class="only-wide"><${Btn} kind="primary" icon="plus" onClick=${openCapture}>Guardar<//></span></div>
       <main id="conteudo" tabindex="-1" ref=${main}><${View} key=${area} tab=${r.tab} user=${user} setUser=${setUser} signOut=${signOut} /></main></div>
-    <nav class="tabbar" aria-label="Atalhos">${tab('inicio', 'house', 'Início')}${tab('dia', 'sun', 'Meu dia')}<button type="button" class="tab-plus" data-nav="entrada" aria-label="Guardar algo" onClick=${openCapture}><span><${Icon} name="plus" size=${26} /></span></button>${tab('calendario', 'calendar', 'Agenda')}<button type="button" data-nav="menu" onClick=${() => openAll(area, user)}><${Icon} name="layout-grid" size=${23} />Tudo${pending().length > 0 && badge('entrada')}</button></nav></div>`;
+    <nav class="tabbar" aria-label="Atalhos">${tab('inicio', 'house', 'Início')}${tab('dia', 'sun', 'Meu dia')}<button type="button" class="tab-plus" data-nav="entrada" aria-label=${area === 'financas' ? 'Novo lançamento' : 'Guardar algo'} onClick=${area === 'financas' ? () => openTx() : openCapture}><span><${Icon} name="plus" size=${26} /></span></button>${tab('calendario', 'calendar', 'Agenda')}<button type="button" data-nav="menu" onClick=${() => openAll(area, user)}><${Icon} name="layout-grid" size=${23} />Tudo${pending().length > 0 && badge('entrada')}</button></nav></div>`;
 }
 
 function Door({ info, onEnter }) {

@@ -7,15 +7,15 @@ import { toast } from './toast.js';
 
 const blank = (v) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
 
-export function openForm({ title, fields, value = {}, onSave, onDelete, saveLabel = 'Salvar', extra }) {
+export function openForm({ title, fields, value = {}, onSave, onDelete, saveLabel = 'Salvar', extra, derive }) {
   let draft = null;
   const initial = value;
-  const reopen = (saved) => openForm({ title, fields, value: saved, onSave, onDelete, saveLabel, extra });
+  const reopen = (saved) => openForm({ title, fields, value: saved, onSave, onDelete, saveLabel, extra, derive });
   openSheet(({ close, dismiss, drag }) => {
     const [v, setV] = useState(() => ({ ...Object.fromEntries(fields.filter((f) => f.default !== undefined).map((f) => [f.k, f.default])), ...initial }));
     const [errors, setErrors] = useState({});
     const [busy, setBusy] = useState(false);
-    const change = (k, x) => { const next = { ...v, [k]: x }; draft = next; setV(next); if (errors[k]) setErrors({ ...errors, [k]: null }); };
+    const change = (k, x) => { const next = derive ? derive({ ...v, [k]: x }, k) : { ...v, [k]: x }; draft = next; setV(next); if (errors[k]) setErrors({ ...errors, [k]: null }); };
     const shown = fields.filter((f) => !f.when || f.when(v));
     const submit = async (e) => {
       e?.preventDefault();
@@ -62,6 +62,7 @@ function Field({ f, v, value, error, onChange, first }) {
     case 'time': control = html`<input ...${common} type="time" value=${value ?? ''} onInput=${(e) => onChange(e.target.value)} />`; break;
     case 'select': control = html`<select ...${common} value=${value ?? ''} onChange=${(e) => onChange(e.target.value)}>${f.empty && html`<option value="">${f.empty}</option>`}${options.map(([k, l]) => html`<option value=${k} selected=${k === value}>${l}</option>`)}</select>`; break;
     case 'chips': group = true; control = html`<div class="chips" role="radiogroup" aria-labelledby=${`${id}-l`}>${options.map(([k, l]) => html`<button type="button" role="radio" aria-checked=${k === value ? 'true' : 'false'} onClick=${() => onChange(k === value && !f.required && f.default === undefined ? '' : k)}>${l}</button>`)}</div>`; break;
+    case 'cats': group = true; control = html`<div class="cats" role="radiogroup" aria-labelledby=${`${id}-l`}>${options.map((c) => html`<button type="button" role="radio" key=${c.id} aria-checked=${c.id === value ? 'true' : 'false'} style=${{ '--k': c.hex }} onClick=${() => onChange(c.id)}><span class="cat-pic"><${Icon} name=${c.icon} /></span>${c.name}</button>`)}</div>`; break;
     case 'days': group = true; control = html`<div class="chips chips-days" role="group" aria-labelledby=${`${id}-l`}>${[[1, 'S', 'segunda'], [2, 'T', 'terça'], [3, 'Q', 'quarta'], [4, 'Q', 'quinta'], [5, 'S', 'sexta'], [6, 'S', 'sábado'], [0, 'D', 'domingo']].map(([d, l, full]) => { const on = (value || []).includes(d); return html`<button type="button" aria-label=${full} aria-pressed=${on ? 'true' : 'false'} onClick=${() => onChange(on ? value.filter((x) => x !== d) : [...(value || []), d])}>${l}</button>`; })}</div>`; break;
     case 'toggle': return html`<div class="field field-row"><label id=${`${id}-l`}>${f.label}${f.hint && html`<small>${f.hint}</small>`}</label><${Switch} on=${Boolean(value)} onChange=${onChange} label=${f.label} /></div>`;
     case 'stars': group = true; control = html`<${Stars} value=${value} onChange=${onChange} label=${f.label} />`; break;
