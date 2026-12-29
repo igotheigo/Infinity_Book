@@ -35,12 +35,12 @@ export function entries(db, ym) {
 }
 export const sum = (l, view = 'me') => l.reduce((s, x) => s + (view === 'all' ? x.total : x[view]), 0);
 
-// Livre = entrou - saiu - guardado - contas fixas ainda não pagas do mês. Sempre só a parte da pessoa.
-export function month(db, ym, now, saved = 0) {
+// Livre = entrou - saiu - guardado - investido - dívidas pagas - contas fixas ainda não pagas do mês. Sempre só a parte da pessoa.
+export function month(db, ym, now, { saved = 0, invested = 0, debts = 0 } = {}) {
   const list = entries(db, ym); const ins = list.filter((x) => x.type === 'in'); const outs = list.filter((x) => x.type === 'out'); const fix = fixed(db, ym, now); const bills = fix.filter((f) => f.type === 'bill'); const incomes = fix.filter((f) => f.type === 'income');
-  const income = sum(ins); const spent = sum(outs); const toPay = sum(bills.filter((b) => !b.done)); const toCome = sum(incomes.filter((i) => !i.done)); const free = income - spent - saved - toPay;
+  const income = sum(ins); const spent = sum(outs); const toPay = sum(bills.filter((b) => !b.done)); const toCome = sum(incomes.filter((i) => !i.done)); const free = income - spent - saved - invested - debts - toPay;
   const [y, m] = ym.split('-').map(Number); const last = new Date(Date.UTC(y, m, 0)).getUTCDate(); const daysLeft = monthOf(now) === ym ? last - Number(now.slice(8)) + 1 : 0;
-  return { list, ins, outs, bills, incomes, income, spent, toPay, toCome, saved, free, last, daysLeft, perDay: daysLeft ? Math.floor(Math.max(0, free) / daysLeft) : null };
+  return { list, ins, outs, bills, incomes, income, spent, toPay, toCome, saved, invested, debts, free, last, daysLeft, perDay: daysLeft ? Math.floor(Math.max(0, free) / daysLeft) : null };
 }
 export function byCat(outs, view) { const o = {}; for (const x of outs) { const v = view === 'all' ? x.total : x[view]; if (v) o[x.cat] = (o[x.cat] || 0) + v; } return o; }
 export function byDay(outs, view, last) { const d = Array(last).fill(0); for (const x of outs) d[Number(x.date.slice(8)) - 1] += view === 'all' ? x.total : x[view]; return d; }

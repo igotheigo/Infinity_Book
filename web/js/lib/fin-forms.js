@@ -28,8 +28,8 @@ const sharePreview = (value, v) => (v.share === 'half' ? `Sua parte: ${money(min
 const cardNames = () => [...new Set(all('tx').map((x) => x.card).filter(Boolean))];
 
 // Guardar mudança com caminho de volta.
-function change(id, data, text) { const old = get(id); set(id, data); const back = Object.fromEntries(Object.keys(data).map((k) => [k, old[k] ?? null])); toast(text, { action: 'Desfazer', onAction: () => set(id, back) }); }
-function create(kind, data, text, id) { const made = add(kind, data, id); toast(text, { action: 'Desfazer', onAction: () => del(made) }); return made; }
+export function change(id, data, text) { const old = get(id); set(id, data); const back = Object.fromEntries(Object.keys(data).map((k) => [k, old[k] ?? null])); toast(text, { action: 'Desfazer', onAction: () => set(id, back) }); }
+export function create(kind, data, text, id) { const made = add(kind, data, id); toast(text, { action: 'Desfazer', onAction: () => del(made) }); return made; }
 
 export const openTx = (t = {}, ym) => {
   if (t.id && t.type !== 'in' && t.n > 1) { openInstallment(t, ym); return; }

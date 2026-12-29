@@ -1,35 +1,21 @@
-import { html, useState, useEffect, useRef, Page, Tabs, Card, Btn, IconBtn, Empty, Bar, Icon, cx, plural, openMenu, go } from '../lib/ui.js';
-import { all, get, add, set, remove, prefs } from '../lib/store.js';
-import { openForm } from '../lib/form.js';
-import { today, greeting, monthOf, addMonths, fmtMonth, fmtDay, monthDiff, MONTHS, MONTHS3, WEEK, WEEK3, WEEK_FROM_MONDAY, cap, countdown, weekday, diffDays, addDays } from '../lib/dates.js';
-import { money, moneyShort, partOf, parseMoney } from '../lib/money.js';
+import { html, useState, Page, Tabs, Card, Btn, IconBtn, Empty, Icon, cx, plural, openMenu, go } from '../lib/ui.js';
+import { all, get } from '../lib/store.js';
+import { today, greeting, monthOf, addMonths, fmtMonth, fmtDay, monthDiff, MONTHS, MONTHS3, WEEK, WEEK3, WEEK_FROM_MONDAY, cap, weekday, diffDays, addDays } from '../lib/dates.js';
+import { money, partOf, parseMoney } from '../lib/money.js';
 import * as F from '../lib/fin.js';
-import { openTx, openInstallment, openFixed, pickBill, settle, setShare, openLimits, openMate, catsOf, catOf, PAY, mate, mateName, lastMonth } from '../lib/fin-forms.js';
+import { openTx, openInstallment, openFixed, pickBill, settle, setShare, openMate, catsOf, catOf, PAY, mate, mateName, lastMonth } from '../lib/fin-forms.js';
 import { Pairs } from '../lib/charts.js';
-import { reduced } from '../lib/spring.js';
-import { EDIT } from '../lib/nav.js';
-import { cats } from '../lib/capture.js';
-import { TaskList } from './tarefas.js';
+import * as P from '../lib/plan.js';
+import { read, write, isHidden, setHidden, show, Count, Pic, Values } from '../lib/fin-ui.js';
+import { Orcamento, Metas, Investimentos, Dividas, Limit, limits, savedIn, investedIn, debtsIn, portfolio, Gain } from './planejar.js';
 import PHRASES from '../data/frases.js';
 
 export { openTx, openInstallment };
-const read = (k) => { try { return localStorage.getItem(k) === '1'; } catch { return false; } }; const write = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch { /* só conveniência deste aparelho */ } };
-let hidden = read('infinity-olho');
-const show = (c) => (hidden ? 'R$ ••••' : money(c));
 const db = () => ({ tx: all('tx'), bill: all('bill'), income: all('income'), get });
-const savedIn = (ym) => all('savingmove').filter((m) => monthOf(m.date) === ym).reduce((s, m) => s + m.value, 0);
-export const month = (ym) => F.month(db(), ym, today(), savedIn(ym));
+export const month = (ym) => F.month(db(), ym, today(), { saved: savedIn(ym), invested: investedIn(ym), debts: debtsIn(ym) });
 const val = (x, view) => (view === 'all' ? x.total : x[view]);
 const mName = (ym) => MONTHS[Number(ym.slice(5)) - 1];
 const who = () => mate() || 'Outra pessoa';
-
-// Número que conta a partir do que estava na tela.
-function Count({ v }) {
-  const [n, setN] = useState(0); const at = useRef(0);
-  useEffect(() => { const from = at.current; const end = () => { at.current = v; setN(v); }; if (reduced() || hidden || from === v) { end(); return undefined; } let id; const t0 = performance.now(); const step = (t) => { const p = Math.min(1, Math.max(0, (t - t0) / 650)); if (p === 1) { end(); return; } at.current = Math.round(from + (v - from) * (1 - (1 - p) ** 3)); setN(at.current); id = requestAnimationFrame(step); }; id = requestAnimationFrame(step); const safe = setTimeout(end, 900); return () => { cancelAnimationFrame(id); clearTimeout(safe); }; }, [v]);
-  return html`<span class="num">${show(n)}</span>`;
-}
-const Pic = ({ c, small }) => html`<span class=${cx('cat-pic', small && 'small')} style=${{ '--k': c.hex }}><${Icon} name=${c.icon} size=${small ? 16 : 20} /></span>`;
 
 /* período e pessoa */
 function When({ ym, setYm }) {
@@ -50,12 +36,11 @@ function Summary({ m, ym, view }) {
       <div class="fn-four two"><div class="mine"><span>Eu</span><b><${Count} v=${m.spent} /></b><small>${all2 ? `${Math.round(share)}% do total` : ''}</small></div><div class="theirs"><span>${who()}</span><b><${Count} v=${other} /></b><small>${all2 ? `${100 - Math.round(share)}% do total` : ''}</small></div></div></section>`;
   }
   const line = !live ? (ym < now ? (m.free < 0 ? 'Faltou neste mês, que já fechou.' : 'Sobrou neste mês, que já fechou.') : 'Este mês ainda não começou.') : m.free < 0 ? 'Você já passou do que entrou neste mês.' : html`<b class="num">${show(m.perDay)}</b> por dia até o dia ${m.last}, ${m.daysLeft === 1 ? 'hoje é o último' : `contando os ${m.daysLeft} dias que faltam`}.`;
-  return html`<section class=${cx('fn-sum', mm)}><div><p>${live ? 'Livre para gastar' : `Livre em ${mName(ym)}`}</p><p class=${cx('fn-big', m.free < 0 && 'neg')}><${Count} v=${m.free} /></p><p>${line}</p>${m.toCome > 0 && html`<p>Ainda vai entrar <b class="num">${show(m.toCome)}</b>.</p>`}</div>
+  return html`<section class=${cx('fn-sum', mm)}><div><p>${live ? 'Livre para gastar' : `Livre em ${mName(ym)}`}</p><p class=${cx('fn-big', m.free < 0 && 'neg')}><${Count} v=${m.free} /></p><p>${line}</p>${m.toCome > 0 && html`<p>Ainda vai entrar <b class="num">${show(m.toCome)}</b>.</p>`}${(m.invested !== 0 || m.debts !== 0) && html`<p>${[m.invested !== 0 && html`${m.invested > 0 ? 'Investi' : 'Resgatei'} <b class="num">${show(Math.abs(m.invested))}</b>`, m.debts !== 0 && html`${m.invested !== 0 ? ' e paguei' : 'Paguei'} <b class="num">${show(m.debts)}</b> de dívidas`]} neste mês.</p>`}</div>
     <div class="fn-four"><div class="in"><span>Entrou</span><b><${Count} v=${m.income} /></b></div><div class="out"><span>Saiu</span><b><${Count} v=${m.spent} /></b></div><div class="save"><span>Guardado</span><b><${Count} v=${m.saved} /></b></div><div class="pay"><span>A pagar</span><b><${Count} v=${m.toPay} /></b></div></div></section>`;
 }
 
 /* gráficos */
-const Values = ({ on, flip }) => html`<button type="button" class="fn-show" aria-pressed=${on ? 'true' : 'false'} onClick=${flip}>${on ? 'Ocultar valores' : 'Mostrar valores'}</button>`;
 function Compare({ m, ym, view, vals, flip }) {
   const c = F.compare(db(), ym, today(), view, m); if (!c) return null; const max = Math.max(c.cur, c.before, 1); const diff = c.cur - c.before; const [py, pm] = c.prev.split('-').map(Number); const day = Math.min(c.day, new Date(Date.UTC(py, pm, 0)).getUTCDate()); const tag = (x, d) => (c.live ? `${cap(mName(x))} até o dia ${d}` : cap(mName(x)));
   return html`<${Card} title=${c.live ? 'Comparado ao mesmo dia do mês passado' : `Comparado a ${mName(c.prev)}`} action=${html`<${Values} on=${vals} flip=${flip} />`}>${!c.cur && !c.before ? html`<p class="nothing">A comparação aparece com os primeiros gastos.</p>` : html`<div class="fn-pair">${[[ym, c.cur, c.day, ''], [c.prev, c.before, day, 'old']].map(([x, v, d, k]) => html`<div key=${x}><p><span>${tag(x, d)}</span>${vals && html`<b class="num">${show(v)}</b>`}</p><div class=${cx('fn-track', k)}><i style=${{ '--w': `${(v / max) * 100}%` }}></i></div></div>`)}</div>
@@ -90,16 +75,13 @@ function FixedRow({ f, ym, view = 'all' }) {
 /* telas */
 function Inicio({ m, ym, view, vals, flip, user, openCat }) {
   const soon = [...m.bills, ...m.incomes].filter((f) => !f.done && (view === 'all' || val(f, view) || !f.total)).sort((a, b) => (a.date < b.date ? -1 : 1)); const last = m.outs.filter((x) => val(x, view)).slice(0, 6);
-  const p = prefs(); const near = catsOf('out').map((c) => { const lim = F.limitOf(p, c.id, ym); const v = m.outs.filter((x) => catOf('out', x.cat).id === c.id).reduce((s, x) => s + x.me, 0); return { c, lim, v, s: lim && F.limitState(v, lim) }; }).filter((x) => x.s && x.s !== 'ok');
+  const near = limits(m, ym).filter((x) => x.s !== 'ok'); const inv = portfolio(); const sum = P.together(inv);
   return html`<${Summary} m=${m} ym=${ym} view=${view} /><div class="cols"><div class="stack">
       <${Card} title="Próximas contas" action=${html`<button type="button" class="fn-show" onClick=${() => go('financas/contas')}>Ver calendário</button>`}>${soon.length ? html`<div>${soon.slice(0, 5).map((f) => html`<${FixedRow} key=${f.key} f=${f} ym=${ym} view=${view} />`)}</div>` : html`<p class="nothing">${m.bills.length ? 'Tudo pago neste mês.' : 'Cadastre suas contas uma vez e elas voltam todo mês.'}</p>${!m.bills.length && html`<${Btn} icon="plus" onClick=${() => pickBill(ym)}>Escolher contas<//>`}`}<//>
       <${Compare} m=${m} ym=${ym} view=${view} vals=${vals} flip=${flip} />
       <${Card} title="Últimos gastos" action=${last.length > 0 && html`<button type="button" class="fn-show" onClick=${() => go('financas/extrato')}>Ver todos</button>`}>${last.length ? last.map((x) => html`<${Entry} key=${x.key} x=${x} view=${view} date ym=${ym} />`) : html`<p class="nothing">${view === 'other' ? `Nada pago por ${who()} em ${mName(ym)}.` : `Nenhum gasto em ${mName(ym)}.`}</p>`}<//></div>
-    <div class="stack"><${Donut} key=${`d${ym}${view}`} m=${m} view=${view} vals=${vals} flip=${flip} openCat=${openCat} />${near.length > 0 && view === 'me' && html`<${Card} title="Perto do limite">${near.map((x) => html`<${Limit} key=${x.c.id} ...${x} />`)}<//>`}<${Days} key=${`g${ym}${view}`} m=${m} view=${view} vals=${vals} flip=${flip} /></div></div>`;
+    <div class="stack"><${Donut} key=${`d${ym}${view}`} m=${m} view=${view} vals=${vals} flip=${flip} openCat=${openCat} />${near.length > 0 && view === 'me' && html`<${Card} title="Perto do limite">${near.map((x) => html`<${Limit} key=${x.c.id} ...${x} />`)}<//>`}${inv.length > 0 && view === 'me' && html`<${Card} title="Total investido" action=${html`<button type="button" class="fn-show" onClick=${() => go('financas/investimentos')}>Ver tudo</button>`}><p class="fn-amount"><b><${Count} v=${sum.value} /></b></p><p><${Gain} x=${sum} /></p><//>`}<${Days} key=${`g${ym}${view}`} m=${m} view=${view} vals=${vals} flip=${flip} /></div></div>`;
 }
-const LIMIT = { ok: 'dentro do limite', near: 'quase no limite', over: 'passou do limite' };
-const Limit = ({ c, v, lim, s }) => html`<div class=${cx('fn-limit', s)}><${Pic} c=${c} small /><div class="grow"><p><strong>${c.name}</strong><span class="num"><b>${show(v)}</b> de ${hidden ? 'R$ ••••' : moneyShort(lim)}</span></p><div class="fn-track"><i style=${{ '--w': `${Math.min(100, (v / lim) * 100)}%` }}></i></div><small>${LIMIT[s]}${v > lim ? `, ${show(v - lim)} a mais` : `, sobram ${show(lim - v)}`}</small></div></div>`;
-
 const low = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 function Extrato({ m, ym, view, filter, setFilter }) {
   const { q, type, cat, year, more } = filter; const y = ym.slice(0, 4); const patch = (p) => setFilter({ ...filter, more: 1, ...p }); const base = year ? Array.from({ length: 12 }, (_, i) => F.entries(db(), `${y}-${String(12 - i).padStart(2, '0')}`)).flat() : m.list; const [ct, cc] = cat.split(':'); const cents = /^[\d.,r$ ]+$/i.test(q) ? parseMoney(q) : null; const words = low(q);
@@ -131,29 +113,18 @@ function Installments({ ym, outs, view }) {
     <div class="rows">${now.map((x) => html`<button type="button" class="row press parc" key=${x.key} onClick=${() => openInstallment(get(x.id), ym)}><span class="row-main"><strong>${x.desc}</strong><small><span>parcela ${x.k} de ${x.n}</span>${x.card && html`<span>${x.card}</span>`}${shareText(x, view) && html`<span>${shareText(x, view)}</span>`}</small><div class="fn-track" style=${{ '--k': catOf('out', x.cat).hex }}><i style=${{ '--w': `${(x.k / x.n) * 100}%` }}></i></div><small><span>${x.left ? `${x.left === 1 ? 'falta 1' : `faltam ${x.left}`}, ${show(rest(x.item, x.k))}` : 'última parcela'}</span>${x.left > 0 && html`<span>até ${fmtMonth(lastMonth(x.item)).toLowerCase()}</span>`}</small></span><b class="num value">${show(val(x, view))}</b></button>`)}
     ${soon.map((t) => { const p = partOf({ ...t, split: false }, monthOf(t.date), monthDiff); return html`<button type="button" class="row press parc" key=${t.id} onClick=${() => openInstallment(get(t.id), ym)}><span class="row-main"><strong>${t.desc}</strong><small><span>${t.n} parcelas, começa em ${fmtMonth(monthOf(t.date)).toLowerCase()}</span>${t.card && html`<span>${t.card}</span>`}</small></span><b class="num value muted">${show(val(F.cut(p.total, F.shareOf(t)), view))}</b></button>`; })}</div>` : html`<p class="nothing">Anote uma compra parcelada, mesmo que já esteja no meio, para ver quantas parcelas faltam e quanto.</p><${Btn} icon="plus" onClick=${() => openInstallment({}, ym)}>Anotar compra<//>`}<//>`;
 }
-function Planejar({ m, ym }) {
-  const p = prefs(); const rows = catsOf('out').map((c) => { const lim = F.limitOf(p, c.id, ym); const v = m.outs.filter((x) => catOf('out', x.cat).id === c.id).reduce((s, x) => s + x.me, 0); return { c, lim, v, s: lim && F.limitState(v, lim) }; }).filter((x) => x.lim); const cat = cats().find((c) => c.id === 'financas'); const all2 = rows.reduce((s, r) => s + r.lim, 0); const used = rows.reduce((s, r) => s + r.v, 0);
-  return html`<div class="cols"><${Card} title=${`Orçamento de ${mName(ym)}`} action=${html`<${IconBtn} icon="pencil" label="Definir limites" onClick=${() => openLimits(ym)} />`}>${rows.length ? html`<p class="muted fn-total">Você usou <b class="num">${show(used)}</b> de <b class="num">${show(all2)}</b>, contando só a sua parte.</p>${rows.map((r) => html`<${Limit} key=${r.c.id} ...${r} />`)}` : html`<${Empty} icon="target" title="Defina um limite por categoria" text="Ele vale para os meses seguintes, até você mudar."><${Btn} onClick=${() => openLimits(ym)}>Definir limites<//><//>`}<//><div class="stack"><${Savings} />${cat && html`<${TaskList} cat=${cat} />`}</div></div>`;
-}
-const openSaving = (s = {}) => openForm({ title: s.id ? 'Reserva' : 'Nova reserva', value: s, fields: [{ k: 'name', label: 'Para quê', required: true, placeholder: 'Reserva de emergência' }, { k: 'target', label: 'Quanto quer juntar', type: 'money' }, { k: 'date', label: 'Até quando', type: 'date' }, { k: 'color', label: 'Cor', type: 'color' }], onSave: (v) => { if (s.id) set(s.id, v); else add('saving', v); }, onDelete: s.id ? () => remove([s.id, ...all('savingmove').filter((m) => m.saving === s.id).map((m) => m.id)], 'Reserva apagada') : undefined });
-const openMove = (s, sign, total) => openForm({ title: sign > 0 ? `Guardar em ${s.name}` : `Retirar de ${s.name}`, saveLabel: sign > 0 ? 'Guardar' : 'Retirar', value: { date: today() }, fields: [{ k: 'value', label: 'Valor', type: 'money', required: true, missing: 'Coloque o valor.', check: (x) => (x <= 0 ? 'O valor precisa ser maior que zero.' : sign < 0 && x > total ? `Há ${money(total)} guardados.` : null) }, { k: 'date', label: 'Dia', type: 'date', required: true }], onSave: (v) => { add('savingmove', { saving: s.id, value: v.value * sign, date: v.date }); } });
-EDIT.saving = openSaving;
-function Savings() {
-  const list = all('saving');
-  return html`<${Card} title="Guardado" action=${html`<${IconBtn} icon="plus" label="Nova reserva" onClick=${() => openSaving()} />`}>${list.length ? html`<div class="rows">${list.map((s) => { const total = all('savingmove').filter((m) => m.saving === s.id).reduce((a, m) => a + m.value, 0); return html`<div class="saving" key=${s.id}><button type="button" class="row-main press" onClick=${() => openSaving(s)}><strong>${s.name}</strong><small><span>${show(total)}${s.target ? ` de ${hidden ? 'R$ ••••' : moneyShort(s.target)}` : ''}</span>${s.date && html`<span>${countdown(s.date)}</span>`}</small></button>
-    <div class="saving-do"><${Btn} small onClick=${() => openMove(s, 1, total)}>Guardar<//><${IconBtn} icon="ellipsis" label=${`Opções de ${s.name}`} onClick=${() => openMenu(s.name, [total > 0 && { icon: 'arrow-up-right', label: 'Retirar', run: () => openMove(s, -1, total) }, { icon: 'pencil', label: 'Editar', run: () => openSaving(s) }])} /></div>${s.target ? html`<${Bar} value=${total} max=${s.target} color=${s.color ?? 0} label=${`Guardado para ${s.name}`} />` : null}</div>`; })}</div>` : html`<p class="nothing">Crie uma reserva para acompanhar quanto já juntou.</p>`}<//>`;
-}
+const PLANS = [['planejar', 'Orçamento'], ['metas', 'Metas'], ['investimentos', 'Investimentos'], ['dividas', 'Dívidas']];
 function Ano({ ym }) {
   const six = Array.from({ length: 6 }, (_, i) => addMonths(ym, i - 5)).map((m) => { const x = month(m); return { label: MONTHS3[Number(m.slice(5)) - 1], values: [x.income, x.spent] }; });
-  return html`<${Card} title="Seis meses" hint="O ano completo, com destaques e comparação, chega na 4ª etapa.">${!hidden && six.some((r) => r.values.some(Boolean)) ? html`<${Pairs} rows=${six} series=${[{ label: 'Entradas', color: 0 }, { label: 'Saídas', color: 1 }]} format=${money} label="Entradas e saídas por mês" />` : html`<p class="nothing">${hidden ? 'Toque no olho para mostrar os valores.' : 'O gráfico aparece com os primeiros lançamentos.'}</p>`}<//>`;
+  return html`<${Card} title="Seis meses" hint="O ano completo, com destaques e comparação, chega na 4ª etapa.">${!isHidden() && six.some((r) => r.values.some(Boolean)) ? html`<${Pairs} rows=${six} series=${[{ label: 'Entradas', color: 0 }, { label: 'Saídas', color: 1 }]} format=${money} label="Entradas e saídas por mês" />` : html`<p class="nothing">${isHidden() ? 'Toque no olho para mostrar os valores.' : 'O gráfico aparece com os primeiros lançamentos.'}</p>`}<//>`;
 }
 
 const PARTS = [['inicio', 'Início'], ['extrato', 'Extrato'], ['contas', 'Contas'], ['cartoes', 'Cartões'], ['planejar', 'Planejar'], ['ano', 'Ano']];
 export default function Financas({ tab, user }) {
   const now = monthOf(today()); const [ym, setYm] = useState(now); const [view, setView] = useState('me'); const [vals, setVals] = useState(read('infinity-valores')); const [, tick] = useState(0); const [filter, setFilter] = useState({ q: '', type: 'all', cat: '', year: false, more: 1 });
-  const part = PARTS.some(([k]) => k === tab) ? tab : 'inicio'; const m = month(ym); const flip = () => { write('infinity-valores', !vals); setVals(!vals); }; const eye = () => { hidden = !hidden; write('infinity-olho', hidden); tick((n) => n + 1); }; const openCat = (id) => { setFilter({ q: '', type: 'out', cat: `out:${id}`, year: false, more: 1 }); go('financas/extrato'); };
-  return html`<${Page} cls="fn" title=${part === 'inicio' ? `${greeting()}, ${user.name.split(' ')[0]}` : PARTS.find(([k]) => k === part)[1]} actions=${html`<${IconBtn} icon=${hidden ? 'eye-off' : 'eye'} label=${hidden ? 'Mostrar os valores' : 'Esconder os valores'} onClick=${eye} /><${Btn} kind="primary" icon="plus" cls="only-wide" onClick=${() => openTx({}, ym)}>Lançar<//>`}>
+  const plan = PLANS.some(([k]) => k === tab) ? tab : null; const part = plan ? 'planejar' : PARTS.some(([k]) => k === tab) ? tab : 'inicio'; const m = month(ym); const flip = () => { write('infinity-valores', !vals); setVals(!vals); }; const eye = () => { setHidden(!isHidden()); tick((n) => n + 1); }; const openCat = (id) => { setFilter({ q: '', type: 'out', cat: `out:${id}`, year: false, more: 1 }); go('financas/extrato'); };
+  return html`<${Page} cls="fn" title=${part === 'inicio' ? `${greeting()}, ${user.name.split(' ')[0]}` : PARTS.find(([k]) => k === part)[1]} actions=${html`<${IconBtn} icon=${isHidden() ? 'eye-off' : 'eye'} label=${isHidden() ? 'Mostrar os valores' : 'Esconder os valores'} onClick=${eye} /><${Btn} kind="primary" icon="plus" cls="only-wide" onClick=${() => openTx({}, ym)}>Lançar<//>`}>
     ${part === 'inicio' && html`<${Phrase} />`}<${Tabs} label="Partes das finanças" value=${part} onChange=${(v) => go(v === 'inicio' ? 'financas' : `financas/${v}`)} options=${PARTS} />
-    <${When} ym=${ym} setYm=${setYm} />${['inicio', 'extrato', 'cartoes'].includes(part) && html`<${Who} view=${view} setView=${setView} />`}
-    ${part === 'inicio' ? html`<${Inicio} m=${m} ym=${ym} view=${view} vals=${vals} flip=${flip} openCat=${openCat} />` : part === 'extrato' ? html`<${Extrato} m=${m} ym=${ym} view=${view} filter=${filter} setFilter=${setFilter} />` : part === 'contas' ? html`<${Contas} m=${m} ym=${ym} />` : part === 'cartoes' ? html`<${Cartoes} m=${m} ym=${ym} view=${view} />` : part === 'planejar' ? html`<${Planejar} m=${m} ym=${ym} />` : html`<${Ano} ym=${ym} />`}<//>`;
+    ${plan && html`<${Tabs} label="Partes do planejamento" value=${plan} onChange=${(v) => go(`financas/${v}`)} options=${PLANS} />`}${(!plan || plan === 'planejar') && html`<${When} ym=${ym} setYm=${setYm} />`}${['inicio', 'extrato', 'cartoes'].includes(part) && html`<${Who} view=${view} setView=${setView} />`}
+    ${part === 'inicio' ? html`<${Inicio} m=${m} ym=${ym} view=${view} vals=${vals} flip=${flip} openCat=${openCat} />` : part === 'extrato' ? html`<${Extrato} m=${m} ym=${ym} view=${view} filter=${filter} setFilter=${setFilter} />` : part === 'contas' ? html`<${Contas} m=${m} ym=${ym} />` : part === 'cartoes' ? html`<${Cartoes} m=${m} ym=${ym} view=${view} />` : plan === 'planejar' ? html`<${Orcamento} m=${m} ym=${ym} />` : plan === 'metas' ? html`<${Metas} />` : plan === 'investimentos' ? html`<${Investimentos} vals=${vals} flip=${flip} />` : plan === 'dividas' ? html`<${Dividas} vals=${vals} flip=${flip} />` : html`<${Ano} ym=${ym} />`}<//>`;
 }
