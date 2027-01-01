@@ -6,7 +6,8 @@ const NAMES = `house bus ticket heart-pulse shopping-bag shapes award laptop cir
 book-open clapperboard plane map-pin gift target settings plus search x chevron-left chevron-right chevron-down ellipsis trash-2 pencil check flag
 grip-vertical undo-2 camera link shuffle star clock play sun moon monitor log-out users download upload lock inbox infinity cake brush-cleaning
 shopping-cart piggy-bank arrow-down-left arrow-up-right trophy external-link minus footprints message-circle user cloud-off cloud-check layout-grid
-party-popper compass copy tv lightbulb rotate-ccw heart image receipt globe list-checks pause droplet droplets pill medal bookmark notebook-pen hand-heart sun-moon palette telescope scissors stethoscope smile phone timer`.split(/\s+/);
+party-popper compass copy tv lightbulb rotate-ccw heart image receipt globe list-checks pause droplet droplets pill medal bookmark notebook-pen hand-heart sun-moon palette telescope scissors stethoscope smile phone timer
+sticky-note pen-tool pencil-line highlighter eraser redo-2 type folder pin pin-off list-todo list hand arrow-left leafy-green carrot apple wheat beef milk croissant soup cup-soda cookie spray-can bath shirt handbag sofa brush shopping-basket store zoom-in`.split(/\s+/);
 const out = {};
 for (const name of NAMES) {
   const svg = fs.readFileSync(`${dir}/${name}.svg`, 'utf8');

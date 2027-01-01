@@ -6,6 +6,7 @@ import { pending } from './lib/capture.js';
 import { today, addDays } from './lib/dates.js';
 import { openForm } from './lib/form.js';
 import { toast } from './lib/toast.js';
+import { nameOf } from './lib/note-text.js';
 import Inicio from './areas/inicio.js';
 import Entrada from './areas/entrada.js';
 import Tarefas from './areas/tarefas.js';
@@ -23,6 +24,7 @@ import Treino from './areas/treino.js';
 import Cnh from './areas/cnh.js';
 import Viagens from './areas/viagens.js';
 import Wishlist from './areas/wishlist.js';
+import Notas, { newNote } from './areas/notas.js';
 import Primeiras from './areas/primeiras.js';
 import Dia from './areas/dia.js';
 import Diario from './areas/diario.js';
@@ -34,7 +36,7 @@ import { careNext, careDated } from './lib/care.js';
 import Metas from './areas/metas.js';
 import Ajustes, { passwordFields } from './areas/ajustes.js';
 
-const VIEWS = { inicio: Inicio, dia: Dia, diario: Diario, cuidado: Cuidado, skincare: Skincare, nerd: Nerd, entrada: Entrada, tarefas: Tarefas, calendario: Calendario, habitos: Habitos, casa: Casa, financas: Financas, enem: Enem, diversao: Diversao, idiomas: Idiomas, duvidas: Duvidas, livros: Livros, filmes: Filmes, treino: Treino, cnh: Cnh, viagens: Viagens, wishlist: Wishlist, primeiras: Primeiras, metas: Metas, ajustes: Ajustes };
+const VIEWS = { inicio: Inicio, dia: Dia, diario: Diario, cuidado: Cuidado, skincare: Skincare, nerd: Nerd, entrada: Entrada, notas: Notas, tarefas: Tarefas, calendario: Calendario, habitos: Habitos, casa: Casa, financas: Financas, enem: Enem, diversao: Diversao, idiomas: Idiomas, duvidas: Duvidas, livros: Livros, filmes: Filmes, treino: Treino, cnh: Cnh, viagens: Viagens, wishlist: Wishlist, primeiras: Primeiras, metas: Metas, ajustes: Ajustes };
 export const Logo = ({ size = 40 }) => html`<svg class="logo" width=${size} height=${size * 0.56} viewBox="0 0 100 56" aria-hidden="true"><defs><linearGradient id="lg" x1="0" x2="1"><stop class="rib-a" offset="0" /><stop class="rib-b" offset="1" /></linearGradient></defs><path fill="none" stroke="url(#lg)" stroke-width="13" stroke-linecap="round" d="M50 28C38 10 8 4 8 28s30 18 42 0 42-24 42 0-30 18-42 0Z" /></svg>`;
 
 const visible = () => { const hidden = prefs().hidden || []; return AREAS.filter((a) => a.fixed || !hidden.includes(a.id)); };
@@ -56,12 +58,12 @@ const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g,
 function openSearch() {
   openSheet(({ dismiss, drag }) => {
     const [q, setQ] = useState(''); const needle = fold(q.trim());
-    const hits = needle.length > 1 ? everything().filter((i) => FOUND[i.kind]).map((i) => { const [field] = FOUND[i.kind]; const t = fold(i.data[field]); const rest = fold([i.data.note, i.data.answer, i.data.back, i.data.author, i.data.who].filter(Boolean).join(' ')); return { i, score: t.startsWith(needle) ? 3 : t.includes(needle) ? 2 : rest.includes(needle) ? 1 : 0 }; }).filter((x) => x.score).sort((a, b) => b.score - a.score || (b.i.data.at || 0) - (a.i.data.at || 0)).slice(0, 40) : [];
+    const hits = needle.length > 1 ? everything().filter((i) => FOUND[i.kind]).map((i) => { const [field] = FOUND[i.kind]; const t = fold(i.kind === 'note' ? nameOf(i.data) : i.data[field]); const rest = fold([i.data.note, i.data.body, i.data.answer, i.data.back, i.data.author, i.data.who].filter(Boolean).join(' ')); return { i, score: t.startsWith(needle) ? 3 : t.includes(needle) ? 2 : rest.includes(needle) ? 1 : 0 }; }).filter((x) => x.score).sort((a, b) => b.score - a.score || (b.i.data.at || 0) - (a.i.data.at || 0)).slice(0, 40) : [];
     const areas = needle ? visible().filter((a) => fold(a.label).includes(needle)) : [];
     const open = ({ i }) => { go(FOUND[i.kind][1]); setTimeout(() => EDIT[i.kind]?.(get(i.id)), 220); };
     return html`<${SheetHead} title="Buscar em tudo" drag=${drag} right=${html`<${IconBtn} icon="x" label="Fechar" onClick=${dismiss} />`} /><div class="sheet-body search"><input type="search" data-autofocus placeholder="Tarefa, livro, gasto, palavra…" aria-label="Buscar em tudo" value=${q} onInput=${(e) => setQ(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && hits[0]) open(hits[0]); }} />
       <div class="rows">${areas.map((a) => html`<button type="button" class="row press" onClick=${() => go(a.id)}><span class="tile-icon"><${Icon} name=${a.icon} size=${18} /></span><span class="row-main"><strong>${a.label}</strong><small>abrir tela</small></span></button>`)}
-      ${hits.map((x) => { const [field, to, icon] = FOUND[x.i.kind]; return html`<button type="button" class="row press" key=${x.i.id} onClick=${() => open(x)}><span class="tile-icon"><${Icon} name=${icon} size=${18} /></span><span class="row-main"><strong>${x.i.data[field]}</strong><small>${AREAS.find((a) => a.id === to.split('/')[0])?.label}</small></span></button>`; })}</div>
+      ${hits.map((x) => { const [field, to, icon] = FOUND[x.i.kind]; return html`<button type="button" class="row press" key=${x.i.id} onClick=${() => open(x)}><span class="tile-icon"><${Icon} name=${icon} size=${18} /></span><span class="row-main"><strong>${x.i.kind === 'note' ? nameOf(x.i.data) : x.i.data[field]}</strong><small>${AREAS.find((a) => a.id === to.split('/')[0])?.label}</small></span></button>`; })}</div>
       ${needle.length > 1 && !hits.length && !areas.length && html`<${Empty} icon="search" title="Nada com esse nome" />`}</div>`;
   }, { title: 'Buscar em tudo' });
   requestAnimationFrame(() => document.querySelector('.sheet .search input')?.focus());
@@ -86,7 +88,7 @@ function Shell({ user, setUser, signOut }) {
     <aside class="side"><div class="brand"><${Logo} /><div><strong>Infinity Book</strong><span>Livro de ${user.name.split(' ')[0]}</span></div></div><${Nav} area=${area} /></aside>
     <div class="content"><div class="top"><button type="button" class="search-btn press" onClick=${openSearch}><${Icon} name="search" size=${18} /><span>Buscar em tudo</span><kbd class="only-wide">Ctrl K</kbd></button><${Sync} /><span class="only-wide"><${Btn} kind="primary" icon="plus" onClick=${openCapture}>Guardar<//></span></div>
       <main id="conteudo" tabindex="-1" ref=${main}><${View} key=${area} tab=${r.tab} user=${user} setUser=${setUser} signOut=${signOut} /></main></div>
-    <nav class="tabbar" aria-label="Atalhos">${tab('inicio', 'house', 'Início')}${tab('dia', 'sun', 'Meu dia')}<button type="button" class="tab-plus" data-nav="entrada" aria-label=${area === 'financas' ? 'Novo lançamento' : 'Guardar algo'} onClick=${area === 'financas' ? () => openTx() : openCapture}><span><${Icon} name="plus" size=${26} /></span></button>${tab('calendario', 'calendar', 'Agenda')}<button type="button" data-nav="menu" onClick=${() => openAll(area, user)}><${Icon} name="layout-grid" size=${23} />Tudo${pending().length > 0 && badge('entrada')}</button></nav></div>`;
+    <nav class="tabbar" aria-label="Atalhos">${tab('inicio', 'house', 'Início')}${tab('dia', 'sun', 'Meu dia')}<button type="button" class="tab-plus" data-nav="entrada" aria-label=${area === 'financas' ? 'Novo lançamento' : area === 'notas' ? 'Nova anotação' : 'Guardar algo'} onClick=${area === 'financas' ? () => openTx() : area === 'notas' ? () => newNote() : openCapture}><span><${Icon} name="plus" size=${26} /></span></button>${tab('calendario', 'calendar', 'Agenda')}<button type="button" data-nav="menu" onClick=${() => openAll(area, user)}><${Icon} name="layout-grid" size=${23} />Tudo${pending().length > 0 && badge('entrada')}</button></nav></div>`;
 }
 
 function Door({ info, onEnter }) {

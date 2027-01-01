@@ -7,7 +7,7 @@ import { gzipSync } from 'node:zlib';
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
-  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8', '.woff2': 'font/woff2',
 };
 
 export function loadStatic(root) {
@@ -31,7 +31,7 @@ export function loadStatic(root) {
     out.set(name, {
       type: TYPES[ext],
       body,
-      gzip: ext === '.png' ? null : gzipSync(body, { level: 9 }),
+      gzip: ['.png', '.woff2'].includes(ext) ? null : gzipSync(body, { level: 9 }),
       etag: `"${createHash('sha256').update(body).digest('base64url').slice(0, 20)}"`,
     });
   }

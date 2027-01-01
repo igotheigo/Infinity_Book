@@ -2,6 +2,7 @@
 // Só regras, sem IA. O que a pessoa corrige vira peso por palavra e vale na próxima.
 import { today as todayIso, addDays, iso, parts, weekday, isDate, cap, MONTHS, relDay, monday, daysInMonth } from './dates.js';
 import { parseMoney, money } from './money.js';
+import { wantCat } from './market.js';
 
 export const norm = (s) => { let out = ''; for (const c of s) out += c.length > 1 ? '  ' : c.normalize('NFD')[0].toLowerCase(); return out; };
 const MONTH = 'janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez';
@@ -92,6 +93,7 @@ export function parse(text, now = todayIso()) {
 // ---- Destinos ----
 // kind: tipo gravado. route: tela onde aparece.
 export const DESTS = {
+  note: { label: 'Anotações', route: 'notas' },
   event: { label: 'Calendário', route: 'calendario' },
   birthday: { label: 'Aniversários', route: 'calendario/aniversarios' },
   enem: { label: 'ENEM', route: 'enem' },
@@ -100,7 +102,7 @@ export const DESTS = {
   doubt: { label: 'Dúvidas', route: 'duvidas' },
   habit: { label: 'Hábitos', route: 'habitos' },
   chore: { label: 'Casa, rotina', route: 'casa/rotina' },
-  shop: { label: 'Lista de compras', route: 'casa/compras' },
+  shop: { label: 'Mercado', route: 'treino/mercado' },
   out: { label: 'Finanças, gasto', route: 'financas' },
   in: { label: 'Finanças, entrada', route: 'financas' },
   bill: { label: 'Finanças, conta fixa', route: 'financas' },
@@ -113,7 +115,7 @@ export const DESTS = {
   outing: { label: 'Rolês', route: 'viagens/roles' },
   care: { label: 'Autocuidado', route: 'cuidado' },
   skin: { label: 'Skin care', route: 'skincare/produtos' },
-  wish: { label: 'Wishlist', route: 'wishlist' },
+  wish: { label: 'Quero comprar', route: 'wishlist' },
   first: { label: '52 primeiras vezes', route: 'primeiras/ideias' },
   goal: { label: 'Metas', route: 'metas' },
 };
@@ -140,6 +142,7 @@ const MONTHLY = 'aluguel|condominio|internet|luz|energia|agua|gas encanado|iptu|
 const R = (s) => new RegExp(`\\b(?:${s})\\b`);
 
 const RULES = [
+  ['note', /^(anotar|anota|anotacao|anotacoes)\b/, 12],
   ['birthday', R('aniversario|niver|aniver'), 9],
   ['doubt', /\?\s*$/, 7], ['doubt', /^(duvida|por que|porque|o que|qual|quais|quando|quem|sera que|como (?!foi)|pra que|para que)\b/, 6],
   ['out', R('gastei|paguei|comprei|gasto|gastos|torrei'), 5],
@@ -273,6 +276,7 @@ export function build(dest, p, ctx = {}) {
       else if (!lead('estudar|praticar').test(p.title) || p.low.split(' ').length > 2 || found) out.push({ kind: 'task', data: { title, cat: ctx.cats?.some((c) => c.id === 'estudos') ? 'estudos' : 'pessoal', lang: langId, due, time: at } });
       return out;
     }
+    case 'note': return [{ kind: 'note', data: { body: cap(strip(p.text, /^(anotar|anota|anota[çc][ãa]o|anota[çc][õo]es)\s*(que |de |sobre )?:?\s*/i)), ed: Date.now() } }];
     case 'doubt': return [{ kind: 'doubt', data: { title: cap(p.text).replace(/^D[úu]vida:?\s*/i, '') } }];
     case 'habit': {
       const times = p.full.match(/\b(\d|uma|duas|tres|quatro|cinco) (?:x|vez|vezes) (?:por|na) semana\b/);
@@ -297,7 +301,7 @@ export function build(dest, p, ctx = {}) {
     case 'outing': return [{ kind: 'outing', data: { title: strip(p.title, /^((?:quero |queria )?ir (n[oa]s?|a[os]?|em|para o|para a)|conhecer (o|a)?|visitar (o|a)?|rol[êe]:?)\s+/i), status: 'want', cat: outingCat(p.full), date: due } }];
     case 'care': return [{ kind: 'care', data: { title: strip(p.title, /^(fazer|marcar|agendar|ir na|ir no)\s+(o |a |os |as )?/i), every: /unha|manicure|pedicure/.test(p.full) ? 15 : /cabelo/.test(p.full) ? 60 : 30, next: due, time: at, color: /unha|manicure/.test(p.full) ? 1 : /cabelo/.test(p.full) ? 5 : 4 } }];
     case 'skin': return [{ kind: 'product', data: { name: strip(p.title, /^((quero |queria )?comprar|usar|comecar a usar)\s+(um |uma |o |a )?/i), step: skinStep(p.full), status: /\bcomprar|\bquero|\bqueria/.test(p.full) ? 'want' : 'using', slots: /protetor|filtro solar/.test(p.full) ? ['am'] : ['am', 'pm'], price: value } }];
-    case 'wish': return [{ kind: 'wish', data: { title: strip(p.title, /^((eu )?(quero|queria)( comprar| ter)?|comprar|wishlist:?|desejo:?)\s+(um |uma |o |a )?/i), price: value, prio: 'mid', link: (p.text.match(/https?:\/\/\S+/) || [])[0] } }];
+    case 'wish': return [{ kind: 'wish', data: { title: strip(p.title, /^((eu )?(quero|queria)( comprar| ter)?|comprar|wishlist:?|desejo:?)\s+(um |uma |o |a )?/i), price: value, cat: wantCat(p.title), link: (p.text.match(/https?:\/\/\S+/) || [])[0] } }];
     case 'first': return [{ kind: 'first', data: { title: strip(p.title, /^(primeira vez:?|pela primeira vez|nunca (fiz|fui|comi):?)\s+/i).replace(/\s*pela primeira vez\s*/i, ''), cat: firstCat(p.full), cost: value || 0, hours: 2 } }];
     case 'goal': {
       const m = p.low.match(/\b(\d+(?:[.,]\d+)?) ([a-z]+)/);
@@ -311,7 +315,7 @@ export function build(dest, p, ctx = {}) {
 }
 const endTime = (t) => { const [h, m] = t.split(':').map(Number); return h >= 23 ? '23:59' : `${String(h + 1).padStart(2, '0')}:${String(m).padStart(2, '0')}`; };
 const pick = (list, fallback) => (low) => (list.find(([, rule]) => R(rule).test(low)) || [fallback])[0];
-const skinStep = pick([['limpeza', 'sabonete|agua micelar|limpeza'], ['esfoliante', 'esfoliante'], ['tonico', 'tonico'], ['hidratante', 'hidratante|creme'], ['protetor', 'protetor|filtro solar']], 'serum');
+export const skinStep = pick([['limpeza', 'sabonete|agua micelar|limpeza'], ['esfoliante', 'esfoliante'], ['tonico', 'tonico'], ['hidratante', 'hidratante|creme'], ['protetor', 'protetor|filtro solar']], 'serum');
 export const eventType = pick([['prova', 'prova|simulado|vestibular|enem'], ['saude', 'consulta|dentista|medico|medica|exame|vacina|terapia'], ['festa', 'festa|show|churrasco|balada|casamento|formatura|jantar|almoco|cinema'], ['estudo', 'aula|estudar|curso|revisar|revisao'], ['casa', 'faxina|encanador|eletricista|entrega|diarista']], 'evento');
 const enemArea = pick([['mat', 'matematica|porcentagem|razao|regra de tres|funcao|funcoes|logaritmo|geometria|trigonometria|probabilidade|estatistica|combinatoria'], ['nat', 'biologia|ecologia|genetica|citologia|evolucao|fisiologia|botanica|quimica|estequiometria|organica|termoquimica|eletroquimica|fisica|cinematica|dinamica|newton|termodinamica|ondulatoria|optica|eletricidade|eletromagnetismo'], ['hum', 'historia|geografia|geopolitica|urbanizacao|filosofia|sociologia|brasil|ditadura|vargas|guerra'], ['red', 'redacao']], 'ling');
 const spendCat = (low, fallback = 'outros') => pick([['mercado', 'mercado|supermercado|feira|hortifruti|acougue'], ['alimentacao', 'almoco|jantar|lanche|ifood|restaurante|pizza|cafe|padaria|comida|hamburguer|acai'], ['transporte', 'uber|99|onibus|metro|gasolina|combustivel|estacionamento|pedagio|passagem|taxi|oficina'], ['moradia', 'aluguel|condominio|luz|energia|agua|internet|gas|iptu'], ['saude', 'farmacia|remedio|consulta|dentista|exame|plano de saude|academia'], ['educacao', 'curso|livro|livros|apostila|material|faculdade|escola|inscricao'], ['lazer', 'cinema|show|bar|jogo|netflix|spotify|viagem|festa|passeio|streaming']], fallback)(low);

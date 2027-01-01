@@ -160,7 +160,10 @@ function SheetView({ sheet, depth }) {
       spring.to(size(), { response: 0.3, onRest: () => drop(sheet) });
     };
     (el.querySelector('[data-autofocus]') && isWide() ? el.querySelector('[data-autofocus]') : el).focus({ preventScroll: true });
-    return () => spring.stop();
+    // Sem isto, um arrasto rápido vira "rolagem" para o navegador, que engole o toque seguinte.
+    const hold = (e) => { if (e.cancelable && e.target.closest('.grab,.sheet-head') && !e.target.closest('input')) e.preventDefault(); };
+    el.addEventListener('touchmove', hold, { passive: false });
+    return () => { spring.stop(); el.removeEventListener('touchmove', hold); };
   }, []);
   const dismissSheet = () => { sheet.onDismiss?.(); sheet.close(); };
   const drag = (e) => {

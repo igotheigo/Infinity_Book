@@ -1,0 +1,55 @@
+/* Anotações. O papel é desenhado em 480 unidades e ampliado, para ficar igual em todo aparelho. */
+@font-face { font-family: Nunito; src: url(/fonts/nunito.woff2) format("woff2"); font-weight: 200 1000; font-display: swap; }
+:root { --paper: light-dark(#fff, #1d1126); --rule: light-dark(#e9dcf3, #38264a); }
+.in-note, .in-note body { overflow: hidden; overscroll-behavior: none; }
+.note { position: fixed; z-index: 40; inset: 0; display: flex; flex-direction: column; background: var(--bg); }
+@media (min-width: 60rem) { .note { left: var(--side-w); } }
+.note-top { display: flex; align-items: center; gap: .1rem; padding: calc(.35rem + env(safe-area-inset-top, 0px)) .5rem .35rem; }
+.note-top .note-title { flex: 1; min-width: 0; min-height: 2.6rem; padding: .3rem .4rem; background: none; border: 0; border-radius: .6rem; font-size: 1.12rem; font-weight: 680; letter-spacing: -.014em; text-overflow: ellipsis; }
+.note-top .note-title:focus { background: var(--fill); }
+.note-stage { position: relative; flex: 1; min-height: 0; background: var(--fill); }
+.note-scroll { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.note:not(.typing) .note-scroll { touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.note-paper { position: relative; overflow: hidden; background: var(--paper); box-shadow: 0 0 0 1px var(--line); }
+.note-page { display: block; width: 480px; transform-origin: 0 0; font: 500 18px/30px Nunito, system-ui, sans-serif; letter-spacing: 0; color: var(--ink); background-color: var(--paper); }
+.note-page[data-size=p] { font-size: 15.5px; } .note-page[data-size=g] { font-size: 23px; }
+.note-page[data-paper=pautado], .mini-paper[data-paper=pautado] { background-image: linear-gradient(transparent calc(100% - 1px), var(--rule) 0); background-size: 100% 30px; background-position: 0 8px; }
+.note-page[data-paper=quadriculado], .mini-paper[data-paper=quadriculado] { background-image: linear-gradient(transparent calc(100% - 1px), var(--rule) 0), linear-gradient(90deg, transparent calc(100% - 1px), var(--rule) 0); background-size: 30px 30px; background-position: 0 8px; }
+.note-page[data-paper=pontilhado], .mini-paper[data-paper=pontilhado] { background-image: radial-gradient(circle, color-mix(in srgb, var(--ink-3) 55%, transparent) 1.1px, transparent 1.6px); background-size: 30px 30px; background-position: 0 23px; }
+.note-page textarea, .note-words { display: block; width: 480px; min-height: 0; margin: 0; padding: 16px 24px 0; border: 0; border-radius: 0; background: none; font: inherit; letter-spacing: 0; line-height: 30px; resize: none; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; }
+.note-page textarea:focus { background: none; border: 0; }
+.note:not(.typing) .note-page { pointer-events: none; }
+.note-tiles { position: absolute; inset: 0; pointer-events: none; } .note-tiles canvas { position: absolute; left: 0; display: block; }
+.note-live { position: absolute; inset: 0; pointer-events: none; }
+.note-zoom { position: absolute; right: .8rem; top: .8rem; display: flex; align-items: center; gap: .3rem; min-height: 2.2rem; padding: 0 .8rem; border-radius: 99px; background: var(--card); box-shadow: 0 6px 18px -6px var(--shadow), 0 0 0 1px var(--line); font-size: .86rem; font-weight: 640; }
+.note-tray { display: grid; gap: .3rem; justify-items: center; padding: .45rem .5rem calc(.4rem + var(--safe-b)); background: var(--bg); box-shadow: 0 -1px 0 var(--line); }
+.note-row { display: flex; align-items: center; justify-content: center; gap: .15rem; width: 100%; max-width: 34rem; min-height: 2.75rem; }
+.note-tip { font-size: .9rem; color: var(--ink-2); }
+.note-sep { width: 1px; height: 1.5rem; margin: 0 .3rem; background: var(--line); flex: none; }
+.note-tool { flex: 1 1 0; min-width: 0; max-width: 6rem; min-height: 3.1rem; display: grid; justify-items: center; align-content: center; gap: .1rem; border-radius: .9rem; font-size: .72rem; font-weight: 580; color: var(--ink-2); transition: transform .1s, background .15s; }
+.note-tool:active, .ink-dot:active, .ink-size:active { transform: scale(.94); }
+.note-tool[aria-pressed=true] { background: var(--purple-soft); color: var(--purple-text); }
+.ink-dot, .ink-size { flex: 1 1 0; max-width: 2.9rem; min-width: 0; height: 2.75rem; display: grid; place-items: center; border-radius: .8rem; transition: transform .1s; }
+.ink-dot i { width: 1.5rem; height: 1.5rem; border-radius: 50%; background: light-dark(var(--a), var(--b)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / .1), rgb(255 255 255 / .16)); }
+.ink-dot[aria-pressed=true] i { box-shadow: 0 0 0 2.5px var(--bg), 0 0 0 5px var(--purple-text); }
+.ink-size i { width: 1.35rem; border-radius: 99px; background: var(--ink-2); } .ink-size[aria-pressed=true] { background: var(--purple-soft); } .ink-size[aria-pressed=true] i { background: var(--purple-text); }
+.note-marks { gap: .4rem; flex-wrap: nowrap; } .note-marks .filter { display: inline-flex; align-items: center; gap: .35rem; }
+@media (min-width: 45rem) { .note-tray { padding-top: .5rem; } .note-tool { grid-auto-flow: column; gap: .45rem; font-size: .88rem; max-width: none; flex: 0 1 auto; padding: 0 .9rem; min-height: 2.75rem; } .note-row { max-width: none; } }
+
+.note-look { display: grid; gap: .6rem; } .note-look h3:not(:first-child) { margin-top: .6rem; }
+.papers { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; } .papers button { display: grid; justify-items: center; gap: .35rem; font-size: .82rem; font-weight: 560; color: var(--ink-2); min-width: 0; }
+.mini-paper { width: 100%; aspect-ratio: 1; border-radius: .7rem; background-color: var(--paper); box-shadow: inset 0 0 0 1px var(--line); } .mini-paper[data-paper] { background-size: 100% 16px; } .mini-paper[data-paper=quadriculado], .mini-paper[data-paper=pontilhado] { background-size: 16px 16px; }
+.papers [aria-pressed=true] { color: var(--purple-text); } .papers [aria-pressed=true] .mini-paper { box-shadow: 0 0 0 2.5px var(--purple-text); }
+
+.note-find { display: grid; gap: .7rem; } .note-search { position: relative; display: block; max-width: 26rem; } .note-search .icon { position: absolute; left: .85rem; top: 50%; translate: 0 -50%; color: var(--ink-2); } .note-search input:not([type=file]) { padding-left: 2.5rem; }
+.notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 44vw), 1fr)); gap: 1.1rem .9rem; } @media (min-width: 60rem) { .notes { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); } }
+.note-card { position: relative; min-width: 0; } .note-card > button:first-child { display: grid; width: 100%; gap: .1rem; } .note-card strong { display: flex; align-items: center; gap: .3rem; margin-top: .4rem; font-size: .95rem; font-weight: 630; line-height: 1.3; padding-right: 2rem; overflow: hidden; } .note-card strong .icon { color: var(--pink-text); } .note-card small { color: var(--ink-2); font-size: .82rem; } .note-card > .icon-btn { position: absolute; right: -.3rem; bottom: .35rem; }
+.note-mini { position: relative; display: block; width: 100%; aspect-ratio: 4 / 5; overflow: hidden; border-radius: .9rem; background: var(--paper); box-shadow: 0 0 0 1px var(--line), 0 6px 16px -12px var(--shadow); } .note-mini .note-page { position: absolute; inset: 0 auto auto 0; height: 620px; } .note-mini canvas { position: absolute; inset: 0 auto auto 0; width: 100%; height: auto; }
+@media print { .note-top, .note-tray { display: none; } }
+.in-note .toasts { bottom: calc(8.6rem + var(--safe-b)); }
+.note-short, .note-short .note-words { width: 290px; } .note-short .note-words { padding-inline: 18px; }
+/* o marca-texto tinge o papel sem apagar o que foi digitado por baixo */
+.note-paper, .note-stage, .note-mini { isolation: isolate; }
+.note-tiles, .note-live, .note-mini canvas { mix-blend-mode: multiply; }
+:root[data-theme=dark] :is(.note-tiles, .note-live, .note-mini canvas) { mix-blend-mode: lighten; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) :is(.note-tiles, .note-live, .note-mini canvas) { mix-blend-mode: lighten; } }
